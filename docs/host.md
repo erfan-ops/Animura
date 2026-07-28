@@ -71,7 +71,7 @@ Full start sequence:
 Full stop sequence:
 1. Guard: if `!m_running`, return
 2. If `m_module` exists:
-   - Detach from desktop (`DetachWindowFromDesktop`)
+   - Detach from desktop (`WallpaperHost::Detach()`)
    - Hide window style
    - Call `m_module->stop()` (sets atomic flag)
 3. Join worker thread (or detach if called from worker thread)

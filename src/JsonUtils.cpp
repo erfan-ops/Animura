@@ -9,7 +9,7 @@
  * - SettingsSchemaValidator — loading schema and settings for validation.
  */
 
-#include "JsonUtils.hpp"
+#include <JsonUtils.hpp>
 #include <fstream>
 
 bool JsonUtils::readJsonFile(const std::filesystem::path& path, nlohmann::json& out, std::string* error) {

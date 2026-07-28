@@ -18,9 +18,9 @@
  * @see WallpaperController for the correct lifecycle ordering.
  */
 
-#include "ModuleLibrary.hpp"
+#include <ModuleLibrary.hpp>
+#include <Logger.hpp>
 #include <sstream>
-#include <iostream>
 #include <filesystem>
 
 ModuleLibrary::~ModuleLibrary() {
@@ -32,6 +32,7 @@ bool ModuleLibrary::load(const std::wstring& dllPath, std::string& outError) {
     unload();
 
     std::wstring fullPath = std::filesystem::absolute(dllPath).wstring();
+    LOG_DEBUG("Loading module DLL: " << std::filesystem::path(fullPath).string());
     m_lib = LoadLibraryExW(
         fullPath.c_str(),
         nullptr,
@@ -72,11 +73,13 @@ bool ModuleLibrary::load(const std::wstring& dllPath, std::string& outError) {
         return false;
     }
 
+    LOG_INFO("Module DLL loaded successfully");
     return true;
 }
 
 void ModuleLibrary::unload() {
     if (m_lib) {
+        LOG_DEBUG("Unloading module DLL");
         FreeLibrary(m_lib);
         m_lib = nullptr;
         m_createFn = nullptr;

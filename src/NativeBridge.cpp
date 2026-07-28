@@ -38,8 +38,9 @@
  * parsed with `Number()`.
  */
 
-#include "NativeBridge.hpp"
-#include "WallpaperController.hpp"
+#include <NativeBridge.hpp>
+#include <WallpaperController.hpp>
+#include <Logger.hpp>
 
 #include <QMetaObject>
 #include <QThread>
@@ -47,7 +48,6 @@
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QVariant>
-#include <QDebug>
 #include <QFileDialog>
 #include <QWidget>
 
@@ -259,17 +259,17 @@ HRESULT NativeBridge::Invoke(
             case DISPID_INSTALL_MODULE: {
                 // Open a native file dialog for *.zip on the Qt main thread.
                 // NativeBridge has m_parentWindow for proper dialog parenting.
-                qDebug() << "starting to install module";
+                LOG_DEBUG("Starting module install file dialog");
                 QString zipPath = QFileDialog::getOpenFileName(
                     m_parentWindow,
                     QStringLiteral("Select Module Package"),
                     QString(),
                     QStringLiteral("ZIP files (*.zip)"));
-                qDebug() << "file selected" << zipPath;
+                LOG_DEBUG("File selected: " << zipPath.toStdString());
                 if (zipPath.isEmpty()) {
                     break; // User cancelled — return empty result.
                 }
-                qDebug() << "installing module now";
+                LOG_DEBUG("Starting module extraction");
                 // Delegate to the controller for validation + extraction.
                 QString errMsg = m_controller->installModuleFromPath(zipPath);
                 if (errMsg.isEmpty()) {

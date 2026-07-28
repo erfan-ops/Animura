@@ -9,16 +9,16 @@
  * least one module.
  */
 
-#include "ModuleCatalog.hpp"
-#include "JsonUtils.hpp"
-#include <iostream>
+#include <ModuleCatalog.hpp>
+#include <JsonUtils.hpp>
+#include <Logger.hpp>
 
 using json = nlohmann::json;
 
 /**
  * @brief Checks that a JSON object contains all required keys.
  *
- * Used to validate `module.json` manifests against the 6 required fields:
+ * Used to validate `module.json` manifests against the 7 required fields:
  * name, version, entry, schema, settings, preview.
  *
  * @param j       The JSON object to check.
@@ -54,14 +54,14 @@ void ModuleCatalog::scanModules(const std::filesystem::path& root) {
         json metaJson;
         std::string err;
         if (!JsonUtils::readJsonFile(moduleJsonPath, metaJson, &err)) {
-            std::cout << "Failed to read " << moduleJsonPath << ": " << err << "\n";
+            LOG_ERROR("Failed to read " << moduleJsonPath << ": " << err);
             continue;
         }
 
-        // Validate all 6 required fields are present.
+        // Validate all 7 required fields are present.
         std::string missing;
         if (!hasRequiredFields(metaJson, { "id","name","version","entry","schema","settings","preview" }, missing)) {
-            std::cout << "Missing property \"" << missing << "\" in \"" << moduleJsonPath << "\"\n";
+            LOG_ERROR("Missing property \"" << missing << "\" in \"" << moduleJsonPath << "\"");
             continue;
         }
 
@@ -83,7 +83,7 @@ void ModuleCatalog::scanModules(const std::filesystem::path& root) {
             !std::filesystem::exists(info.settingsPath()) ||
             !std::filesystem::exists(info.previewPathFs()))
         {
-            std::wcout << L"Skipping invalid module: " << moduleDir.path().wstring() << L"\n";
+            LOG_ERROR("Skipping invalid module (missing files): " << moduleDir.path().string());
             continue;
         }
 

@@ -2,7 +2,7 @@
 
 #include <string>
 #include <Windows.h>
-#include "IWallpaperModule.hpp"
+#include <IWallpaperModule.hpp>
 
 /**
  * @brief Function pointer type for the `createModule` factory function

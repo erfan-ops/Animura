@@ -41,10 +41,11 @@
 
 #include <Windows.h>
 
-#include "WallpaperController.hpp"
-#include "WebView2Host.hpp"
-#include "Paths.hpp"
-#include "AppSettings.hpp"
+#include <WallpaperController.hpp>
+#include <WebView2Host.hpp>
+#include <Paths.hpp>
+#include <AppSettings.hpp>
+#include <Logger.hpp>
 
 namespace {
 
@@ -142,6 +143,7 @@ int main(int argc, char* argv[]) {
         // the module's own directory.
         SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
 
+        LOG_INFO("Animura starting");
         QApplication app(argc, argv);
 
         // ── Single-instance enforcement ──
@@ -253,6 +255,8 @@ int main(int argc, char* argv[]) {
     catch (const std::exception& e) {
         // Top-level exception handler — shows a message box for fatal errors
         // (e.g., "No modules were found", "Modules folder not found!").
+        LOG_CRITICAL("Fatal startup exception: " << e.what());
+        animura::Logger::instance().flushAll();
         MessageBoxA(nullptr, e.what(), "Error!", MB_OK | MB_ICONERROR);
         return -1;
     }

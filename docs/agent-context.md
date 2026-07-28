@@ -13,9 +13,8 @@
 ### Key Directories
 ```
 Animura/
-├── src/                    # Host C++ sources
-├── include/animura/        # Host headers
-├── include/wallpaper-host/ # Desktop integration (static lib)
+├── src/                    # Host C++ sources (includes desktop integration)
+├── include/animura/        # Host headers (includes desktop integration)
 ├── frontend/               # React + TypeScript UI (Vite)
 │   └── src/
 │       ├── components/     # React components
@@ -23,8 +22,7 @@ Animura/
 │       ├── hooks/          # Custom React hooks
 │       └── theme/          # CSS design tokens
 ├── modules/                # Wallpaper plugin DLLs
-├── resources/              # .qrc (icon only), .rc, icon.ico
-└── lib/                    # wallpaper_host static libs
+└── resources/              # .qrc (icon only), .rc, icon.ico
 ```
 
 Module sources live separately at `E:/coding/C/live-wallpaper-modules/<name>/`.
@@ -43,6 +41,10 @@ Module sources live separately at `E:/coding/C/live-wallpaper-modules/<name>/`.
 | `SettingsSchemaValidator` | `src/SettingsSchemaValidator.cpp` | Recursive JSON validation against schema |
 | `AppSettings` | `src/AppSettings.cpp` | Application-scoped persistent settings (singleton) |
 | `Paths` | `src/Paths.cpp` | Standardized filesystem paths via SHGetKnownFolderPath |
+| `DesktopHostResolver` | `src/desktop_host_resolver.cpp` | Probes shell window hierarchy for the correct WorkerW/Progman host |
+| `WallpaperHost` | `src/wallpaper_host.cpp` | RAII-style Attach(hwnd)/Detach() for wallpaper module windows |
+| `SystemWallpaperBridge` | `src/desktop_wallpaper.cpp` | Saves/restores static desktop wallpaper via COM + registry fallback |
+| `win32_utils` | `src/win32_utils.cpp` | Free functions for window style sanitization, geometry, transparency |
 
 ### Critical Architecture Rules
 
@@ -140,13 +142,13 @@ User clicks Start:
   → validate → ensureLibraryLoaded (LoadLibraryEx)
   → startWorker → spawn thread
     → createModule(json) → m_module.reset(ptr)
-    → AttachWindowToDesktop
+    → m_wallpaperHost->Attach(hwnd)
     → m_module->run() [BLOCKS]
   → emit runningModuleChanged → PostWebMessageAsJson → React updates button
 
 User clicks Stop:
   → NativeBridge.StopWallpaper() [COM → Qt main thread]
-  → DetachWindowFromDesktop
+  → m_wallpaperHost->Detach()
   → m_module->stop() [sets atomic, returns immediately]
   → m_worker.join() [waits for run() to return]
   → m_module.reset() [destroys module]

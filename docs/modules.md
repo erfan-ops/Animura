@@ -94,7 +94,7 @@ User-facing settings values that conform to `schema.json`. Written by the host w
 │    → startWorker()                                                │
 │                                                                   │
 │  stopWallpaper()                                                  │
-│    → DetachWindowFromDesktop()                                    │
+│    → m_wallpaperHost->Detach()                                    │
 │    → m_module->stop()         ← sets atomic, returns immediately  │
 │    → m_worker.join()          ← blocks until run() returns        │
 │    → restoreWallpaper()                                           │

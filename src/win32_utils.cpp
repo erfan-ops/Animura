@@ -1,18 +1,19 @@
-#include "animura/win32_utils.hpp"
+/**
+ * @file win32_utils.cpp
+ * @brief Implementation of Win32 window style, geometry, and transparency
+ *        utility functions.
+ *
+ * @see animura::win32
+ */
+
+#include <win32_utils.hpp>
 
 #include <combaseapi.h>
 
 namespace animura::win32 {
 
-ScopedCoInit::ScopedCoInit(DWORD apartment) : m_hr(CoInitializeEx(nullptr, apartment)) {}
-ScopedCoInit::~ScopedCoInit() { if (SUCCEEDED(m_hr)) CoUninitialize(); }
-
 LONG_PTR GetWindowStyle(HWND hwnd) { return GetWindowLongPtrW(hwnd, GWL_STYLE); }
 LONG_PTR GetWindowExStyle(HWND hwnd) { return GetWindowLongPtrW(hwnd, GWL_EXSTYLE); }
-
-bool HasWindowStyle(HWND hwnd, LONG_PTR style) {
-    return hwnd && (GetWindowStyle(hwnd) & style) != 0;
-}
 
 bool HasExtendedStyle(HWND hwnd, LONG_PTR style) {
     return hwnd && (GetWindowExStyle(hwnd) & style) != 0;
@@ -54,17 +55,33 @@ VirtualScreenGeometry GetVirtualScreenGeometry() {
     };
 }
 
-std::wstring GetLastErrorString() {
-    DWORD err = GetLastError();
-    if (err == 0) return L"";
-    LPWSTR buf = nullptr;
-    FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM |
-                       FORMAT_MESSAGE_IGNORE_INSERTS,
-                   nullptr, err, MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
-                   reinterpret_cast<LPWSTR>(&buf), 0, nullptr);
-    std::wstring msg(buf ? buf : L"");
-    if (buf) LocalFree(buf);
-    return msg;
+void AddWindowStyle (HWND hwnd, LONG_PTR styleToAdd) {
+    LONG_PTR currentStyle = GetWindowLongPtr(hwnd, GWL_STYLE);
+    LONG_PTR newStyle = currentStyle | styleToAdd;
+
+    SetWindowLongPtr(hwnd, GWL_STYLE, newStyle);
+}
+
+void SetWindowTransparency(HWND hwnd, BYTE transparency) {
+    LONG_PTR exStyle = GetWindowExStyle(hwnd);
+    if ((exStyle & WS_EX_LAYERED) == 0)
+    {
+        LONG_PTR styleNewWindowExtended = exStyle | WS_EX_LAYERED;
+        SetWindowLongPtr(hwnd, GWL_EXSTYLE, styleNewWindowExtended);
+    }
+    SetLayeredWindowAttributes(hwnd, 0, transparency, LWA_ALPHA);
+}
+
+HWND GetLastChildWindow(HWND parent) {
+    HWND lastChild = NULL;
+    
+    EnumChildWindows(parent, [](HWND hWnd, LPARAM lParam) -> BOOL {
+        HWND* lastChildPtr = reinterpret_cast<HWND*>(lParam);
+        *lastChildPtr = hWnd;
+        return TRUE; // Continue enumeration
+    }, reinterpret_cast<LPARAM>(&lastChild));
+    
+    return lastChild;
 }
 
 } // namespace animura::win32

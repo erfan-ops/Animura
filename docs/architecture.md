@@ -43,7 +43,7 @@
 │                   WorkerW Desktop Layer                          │
 │  ┌────────────────────────────────────────────────────────────┐  │
 │  │            Module's Window                                 │  │
-│  │            (Attached via AttachWindowToDesktop)            │  │
+│  │            (Attached via WallpaperHost::Attach)            │  │
 │  │            Renders live wallpaper content                  │  │
 │  └────────────────────────────────────────────────────────────┘  │
 └──────────────────────────────────────────────────────────────────┘
@@ -100,11 +100,12 @@ DLL-based plugins implementing `IWallpaperModule`. Each module ships:
 
 Available modules include: black-hole, delaunay-flow, eclipse-frame, fireflies, hypercube-harmony, infinite-mirror, shahr-flow, star-simulator, and more.
 
-### 5. Desktop Integration (`include/wallpaper-host/`, `lib/`)
-Static library providing Win32 wallpaper manipulation:
-- `AttachWindowToDesktop(HWND)` — parents module window to WorkerW behind desktop icons
-- `DetachWindowFromDesktop(HWND)` — restores window to top-level
-- `GetCurrentWallpaperPath()` / `SetWallpaper()` — save/restore original wallpaper
+### 5. Desktop Integration (`include/animura/`)
+Compiled directly into the main binary. Four classes:
+- `WallpaperHost::Attach(HWND)` — parents module window to WorkerW behind desktop icons
+- `WallpaperHost::Detach(HWND)` — restores window to top-level
+- `SystemWallpaperBridge::GetWallpaper()` / `SystemWallpaperBridge::SetWallpaper()` — save/restore original wallpaper
+- `DesktopHostResolver` — probes shell window hierarchy for the correct host
 
 ## Communication Flow
 
@@ -171,13 +172,13 @@ User clicks "Start"
       → reads settings.json
       → m_library.createFn()(settings)       [DLL → createModule entry]
       → m_module.reset(factory_result)       [stores unique_ptr]
-      → AttachWindowToDesktop(m_module->hwnd())
+      → m_wallpaperHost->Attach(m_module->hwnd())
       → m_module->run()                      [blocking render loop]
   → emit runningModuleChanged → PostWebMessageAsJson → React updates button
 
 User clicks "Stop"
   → NativeBridge.StopWallpaper()             [COM → Qt main thread]
-  → DetachWindowFromDesktop()
+  → m_wallpaperHost->Detach()
   → m_module->stop()                         [sets atomic running=false]
   → m_worker.join()                          [waits for render loop exit]
   → m_module.reset()                         [destroys module]

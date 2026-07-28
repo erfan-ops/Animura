@@ -1,5 +1,5 @@
 #pragma once
-#include "ModuleInfo.hpp"
+#include <ModuleInfo.hpp>
 #include <vector>
 
 /**
@@ -84,7 +84,7 @@ private:
      *
      * For each subdirectory containing a `module.json`:
      * 1. Parses the JSON via JsonUtils.
-     * 2. Validates all 6 required fields are present.
+     * 2. Validates all 7 required fields are present.
      * 3. Verifies all referenced files exist on disk.
      * 4. On success, appends a ModuleInfo to `m_modules`.
      *

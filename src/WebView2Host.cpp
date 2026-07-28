@@ -21,16 +21,19 @@
  * from a path that the host controls.
  */
 
-#include "WebView2Host.hpp"
-#include "NativeBridge.hpp"
-#include "WallpaperController.hpp"
+#include <WebView2Host.hpp>
+#include <NativeBridge.hpp>
+#include <WallpaperController.hpp>
 
 #include <QWidget>
 #include <QApplication>
 #include <QScreen>
-#include <QDebug>
 #include <QResizeEvent>
 #include <QCloseEvent>
+
+#include <Logger.hpp>
+
+#include <filesystem>
 
 #include <WebView2.h>
 #include <wrl/client.h>
@@ -221,7 +224,7 @@ void WebView2Host::initWebView2() {
     auto envHandler = Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(
         [this, hwnd](HRESULT result, ICoreWebView2Environment* env) -> HRESULT {
             if (FAILED(result)) {
-                qCritical() << "Failed to create WebView2 environment:" << result;
+                LOG_ERROR("Failed to create WebView2 environment: 0x" << std::hex << result << std::dec);
                 return result;
             }
             m_env = env;
@@ -239,7 +242,7 @@ void WebView2Host::initWebView2() {
                 Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
                     [this, hwnd](HRESULT cResult, ICoreWebView2Controller* controller) -> HRESULT {
                         if (FAILED(cResult)) {
-                            qCritical() << "Failed to create controller:" << cResult;
+                            LOG_ERROR("Failed to create controller: 0x" << std::hex << cResult << std::dec);
                             return cResult;
                         }
                         m_webViewController = controller;
@@ -283,8 +286,7 @@ void WebView2Host::initWebView2() {
                                     modulesPath.c_str(),
                                     COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_ALLOW);
                                 webView3->Release();
-                                qDebug() << "Modules virtual host mapped:"
-                                         << QString::fromStdWString(modulesPath);
+                                LOG_DEBUG("Modules virtual host mapped: " << std::filesystem::path(modulesPath).string());
                             }
 
                             // Web message handler — receives messages from JS.
@@ -311,7 +313,7 @@ void WebView2Host::initWebView2() {
                                 Callback<ICoreWebView2NavigationCompletedEventHandler>(
                                     [this](ICoreWebView2*, ICoreWebView2NavigationCompletedEventArgs*) -> HRESULT {
                                         m_initialized = true;
-                                        qDebug() << "WebView2 navigation completed";
+                                        LOG_DEBUG("WebView2 navigation completed");
                                         return S_OK;
                                     }
                                 ).Get(),
@@ -363,8 +365,7 @@ void WebView2Host::navigateToApp() {
             webView3->Release();
         }
         m_webView->Navigate(kDevUrl);
-        qDebug() << "WebView2 navigating to dev server:"
-                 << QString::fromWCharArray(kDevUrl);
+        LOG_DEBUG("WebView2 navigating to dev server");
     } else {
         // Production mode: map animura.app virtual host to frontend/dist/
         // and navigate via the virtual host URL.
@@ -380,14 +381,13 @@ void WebView2Host::navigateToApp() {
                 COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_ALLOW);
             webView3->Navigate(L"https://animura.app/index.html");
             webView3->Release();
-            qDebug() << "WebView2 navigating to production build:"
-                     << QString::fromStdWString(frontendPath);
+            LOG_DEBUG("WebView2 navigating to production build");
         } else {
             // Fallback: navigate to file directly.
             // Virtual host mapping is preferred but requires ICoreWebView2_3.
             std::wstring indexPath = getFrontendPath() + L"\\index.html";
             m_webView->Navigate(indexPath.c_str());
-            qDebug() << "WebView2 navigating to file:" << QString::fromStdWString(indexPath);
+            LOG_DEBUG("WebView2 navigating to file: " << std::filesystem::path(indexPath).string());
         }
     }
 }

@@ -1,12 +1,24 @@
-#include "animura/desktop_host_resolver.hpp"
-#include "animura/win32_utils.hpp"
+/**
+ * @file desktop_host_resolver.cpp
+ * @brief Implementation of the Windows shell window hierarchy probe.
+ *
+ * @see DesktopHostResolver, DesktopHostInfo, DesktopLayout
+ */
 
-#include <string>
+#include <desktop_host_resolver.hpp>
+#include <win32_utils.hpp>
+#include <Logger.hpp>
+
+#include <VersionHelpers.h>
 
 namespace animura::desktop {
 
 // Undocumented message to trigger shell worker (WorkerW) creation.
 constexpr UINT kShellWorkerMessage = 0x052C;
+
+DesktopHostResolver::DesktopHostResolver()
+: isWin7(IsWindows7OrGreater() && !IsWindows8OrGreater())
+{}
 
 // ------------------------------------------------------------------
 // Public API
@@ -15,6 +27,7 @@ DesktopHostInfo DesktopHostResolver::Resolve() {
     DesktopHostInfo info{};
     info.hwndProgman = FindWindowW(L"Progman", nullptr);
     if (!info.hwndProgman) {
+        LOG_WARNING("Desktop host resolution failed: Progman window not found");
         return info;
     }
 
@@ -37,11 +50,16 @@ DesktopHostInfo DesktopHostResolver::Resolve() {
     }
 
     if (!result.defView || !result.parent) {
+        LOG_WARNING("Desktop host resolution failed: SHELLDLL_DefView not found");
         return info;
     }
 
     info.hwndDefView = result.defView;
     info.layout = ClassifyLayout(info.hwndProgman, result.parent, result.defView);
+
+    LOG_DEBUG("Desktop layout classified: "
+              << (info.layout == DesktopLayout::Classic ? "Classic" :
+                  info.layout == DesktopLayout::ModernRaised ? "ModernRaised" : "Unknown"));
 
     // If we are in the modern raised state, Progman hosts both DefView and a
     // WorkerW child. We need the WorkerW handle to sandwich our Z-order.
@@ -51,7 +69,25 @@ DesktopHostInfo DesktopHostResolver::Resolve() {
         info.hwndWorkerW = FindWindowExW(nullptr, result.parent, L"WorkerW", nullptr);
     }
 
+    if (isWin7) {
+        // This should fix the wallpaper disappearing issue.
+        if (info.hwndWorkerW != info.hwndProgman)
+            ShowWindow(info.hwndWorkerW, SW_HIDE);
+
+        // WorkerW is assumed as progman here.
+        info.hwndWorkerW = info.hwndProgman;
+    }
+
     info.hwndHost = info.hwndWorkerW;
+
+    if (info.IsValid()) {
+        LOG_INFO("Desktop host resolved successfully (layout: "
+                 << (info.layout == DesktopLayout::Classic ? "Classic" :
+                     info.layout == DesktopLayout::ModernRaised ? "ModernRaised" : "UnKnown")
+                 << ")");
+    } else {
+        LOG_WARNING("Desktop host resolution: no valid host window found for layout");
+    }
 
     return info;
 }
@@ -105,12 +141,8 @@ DesktopLayout DesktopHostResolver::ClassifyLayout(HWND hwndProgman,
         win32::HasExtendedStyle(hwndProgman, WS_EX_NOREDIRECTIONBITMAP);
 
     if (hwndParent == hwndProgman) {
-        // DefView lives directly under Progman. Determine if raised.
-        HWND workerUnderProgman =
-            FindWindowExW(hwndProgman, nullptr, L"WorkerW", nullptr);
-        return (workerUnderProgman != nullptr)
-                   ? DesktopLayout::ModernRaised
-                   : DesktopLayout::ModernLayered;
+        // DefView lives directly under Progman.
+        return DesktopLayout::ModernRaised;
     }
 
     // DefView lives under a WorkerW (top-level or nested). This is the classic

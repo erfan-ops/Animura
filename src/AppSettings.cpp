@@ -21,13 +21,13 @@
  * than partially repaired.
  */
 
-#include "AppSettings.hpp"
-#include "Paths.hpp"
+#include <AppSettings.hpp>
+#include <Paths.hpp>
+#include <Logger.hpp>
 
 #include <QSaveFile>
 #include <QFileInfo>
 #include <QDir>
-#include <QDebug>
 
 #include <fstream>
 #include <filesystem>
@@ -45,7 +45,7 @@ void AppSettings::initialize() {
     if (m_initialized) return;
 
     if (!loadFromDisk()) {
-        qWarning() << "AppSettings: failed to load settings, recreating defaults.";
+        LOG_WARNING("AppSettings: failed to load settings, recreating defaults.");
         createDefault();
     }
 
@@ -85,8 +85,7 @@ void AppSettings::save() {
 
     QSaveFile file(QString::fromStdWString(filePath.wstring()));
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate)) {
-        qWarning() << "AppSettings: failed to open settings file for writing:"
-                    << file.errorString();
+        LOG_WARNING("AppSettings: failed to open settings file for writing: " << file.errorString().toStdString());
         return;
     }
 
@@ -94,8 +93,7 @@ void AppSettings::save() {
     file.write(jsonStr.c_str(), static_cast<qint64>(jsonStr.size()));
 
     if (!file.commit()) {
-        qWarning() << "AppSettings: failed to commit settings file:"
-                    << file.errorString();
+        LOG_WARNING("AppSettings: failed to commit settings file: " << file.errorString().toStdString());
     }
 }
 
@@ -105,14 +103,14 @@ bool AppSettings::loadFromDisk() {
     const std::filesystem::path filePath = Paths::settings();
 
     if (!std::filesystem::exists(filePath)) {
-        qInfo() << "AppSettings: settings file not found, will create defaults.";
+        LOG_INFO("AppSettings: settings file not found, will create defaults.");
         createDefault();
         return true; // Defaults created successfully.
     }
 
     std::ifstream file(filePath);
     if (!file.is_open()) {
-        qWarning() << "AppSettings: failed to open settings file for reading.";
+        LOG_WARNING("AppSettings: failed to open settings file for reading.");
         return false;
     }
 
@@ -120,14 +118,14 @@ bool AppSettings::loadFromDisk() {
     try {
         file >> parsed;
     } catch (const std::exception& e) {
-        qWarning() << "AppSettings: JSON parse error:" << e.what();
+        LOG_WARNING("AppSettings: JSON parse error: " << e.what());
         return false;
     }
 
     // file closes automatically via RAII when the ifstream destructor runs.
 
     if (!validate(parsed)) {
-        qWarning() << "AppSettings: settings validation failed.";
+        LOG_WARNING("AppSettings: settings validation failed.");
         return false;
     }
 
@@ -138,13 +136,13 @@ bool AppSettings::loadFromDisk() {
 bool AppSettings::validate(const nlohmann::json& j) {
     // restoreLastWallpaper — must exist and be boolean.
     if (!j.contains("restoreLastWallpaper") || !j["restoreLastWallpaper"].is_boolean()) {
-        qWarning() << "AppSettings::validate: missing or invalid 'restoreLastWallpaper' (expected boolean).";
+        LOG_WARNING("AppSettings::validate: missing or invalid 'restoreLastWallpaper' (expected boolean).");
         return false;
     }
 
     // lastUsedWallpaperID — must exist and be string.
     if (!j.contains("lastUsedWallpaperID") || !j["lastUsedWallpaperID"].is_string()) {
-        qWarning() << "AppSettings::validate: missing or invalid 'lastUsedWallpaperID' (expected string).";
+        LOG_WARNING("AppSettings::validate: missing or invalid 'lastUsedWallpaperID' (expected string).");
         return false;
     }
 

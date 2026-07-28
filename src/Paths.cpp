@@ -7,7 +7,7 @@
  * Application-scoped persistent files live under this directory.
  */
 
-#include "Paths.hpp"
+#include <Paths.hpp>
 
 #include <Windows.h>
 #include <shlobj.h>

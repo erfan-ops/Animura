@@ -92,7 +92,7 @@ User clicks "Start" in SettingsPanel (React)
         │
         ├─ if (!m_module) throw "factory returned null"
         ├─ SetWindowLongPtrW(hwnd, GWL_STYLE, WS_VISIBLE)  // Un-hide window
-        ├─ AttachWindowToDesktop(hwnd)                      // Parent to WorkerW
+        ├─ m_wallpaperHost->Attach(hwnd)                      // Parent to WorkerW
         └─ m_module->run()
             └─ mainLoop()
                 └─ while(running) { update; render; swap; poll; tick; }
@@ -116,7 +116,7 @@ User clicks "Stop" in header or SettingsPanel
 2. if (m_module) {
      ├─ IsWindow(m_module->hwnd())          // Validate HWND still exists
      ├─ SetWindowLongPtrW(hwnd, GWL_STYLE, ~WS_VISIBLE)  // Hide window
-     ├─ DetachWindowFromDesktop(hwnd)       // Remove from WorkerW
+     ├─ m_wallpaperHost->Detach()       // Remove from WorkerW
      └─ m_module->stop()                    // Set running = false (atomic)
    }
 
@@ -182,7 +182,7 @@ QApplication::quit() triggered (tray menu)
   → WallpaperController::stopWallpaper()    // Stop any running module
   → ~WallpaperController()
      ├─ stopWallpaper() again (idempotent via m_running guard)
-     └─ wallpaper::desktop::shutdownWallpaperMethod()
+     └─ m_wallpaperBridge.reset()
   → ~WebView2Host()
      ├─ m_webViewController->Close(), Release()
      ├─ m_webView->Release()

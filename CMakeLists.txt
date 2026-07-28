@@ -52,10 +52,6 @@ set(_minizip_static "E:/coding/C/vcpkg/vcpkg/installed/x64-windows-static")
 find_package(zstd CONFIG REQUIRED PATHS "${_minizip_static}" NO_DEFAULT_PATH)
 find_package(minizip-ng CONFIG REQUIRED PATHS "${_minizip_static}" NO_DEFAULT_PATH)
 
-# ── wallpaper_host static library ──
-# set(ANIMURA_LIB_DIR "${CMAKE_SOURCE_DIR}/lib" CACHE PATH
-#     "Directory containing wallpaper_host static libraries")
-
 # ── Source files ──
 set(ANIMURA_SOURCES
     src/main.cpp
@@ -69,6 +65,7 @@ set(ANIMURA_SOURCES
     src/NativeBridge.cpp
     src/WebView2Host.cpp
     src/ZipExtractor.cpp
+    src/Logger.cpp
     src/desktop_host_resolver.cpp
     src/wallpaper_host.cpp
     src/win32_utils.cpp
@@ -101,8 +98,6 @@ target_include_directories(Animura PRIVATE
     "${CMAKE_SOURCE_DIR}/include"
     "${CMAKE_SOURCE_DIR}/include/animura"
 )
-
-target_link_directories(Animura PRIVATE "${ANIMURA_LIB_DIR}")
 
 target_link_libraries(Animura PRIVATE
     Qt6::Core

@@ -47,7 +47,7 @@ public:
      * @brief Constructs the WebView2 host window.
      *
      * Creates a `WebView2Widget` (custom QWidget subclass that hides to tray
-     * instead of closing), sizes it to 1280×720, centers it on the primary
+     * instead of closing), sizes it to 1400×720, centers it on the primary
      * screen, and starts the asynchronous WebView2 initialization.
      *
      * @param controller The WallpaperController exposed to JS via NativeBridge.

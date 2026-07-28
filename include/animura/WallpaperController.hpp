@@ -45,26 +45,21 @@ class WallpaperController : public QObject {
 
 public:
     /**
-     * @brief Constructs the controller and initializes desktop wallpaper
-     *        integration.
+     * @brief Constructs the controller and initializes the wallpaper
+     *        save/restore backend.
      *
-     * Scans the `./modules/` directory via ModuleCatalog and calls
-     * `wallpaper::desktop::initSetWallpaperMethod()` to prepare the
-     * wallpaper save/restore backend.
+     * Scans the `./modules/` directory via ModuleCatalog and
+     * creates a SystemWallpaperBridge for wallpaper save/restore.
      *
      * @param parent Qt parent object (default nullptr).
-     *
-     * @throws std::runtime_error if no modules are discovered in
-     *         `./modules/`.
      */
     explicit WallpaperController(QObject* parent = nullptr);
 
     /**
-     * @brief Destroys the controller and shuts down wallpaper integration.
+     * @brief Destroys the controller.
      *
-     * Calls `stopWallpaper()` to stop any running module, then calls
-     * `wallpaper::desktop::shutdownWallpaperMethod()` to clean up the
-     * wallpaper backend.
+     * Calls `stopWallpaper()` to stop any running module, then
+     * releases the wallpaper bridge.
      */
     ~WallpaperController();
 

@@ -18,7 +18,7 @@
  * can report every issue at once.
  */
 
-#include "SettingsSchemaValidator.hpp"
+#include <SettingsSchemaValidator.hpp>
 #include <sstream>
 #include <vector>
 

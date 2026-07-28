@@ -12,7 +12,7 @@
  * All operations are synchronous — no polling, no COM, no shell dependency.
  */
 
-#include "ZipExtractor.hpp"
+#include <ZipExtractor.hpp>
 
 #include <Windows.h>
 

@@ -147,7 +147,7 @@ void WallpaperController::startWorker(const ModuleInfo& info) {
 
     m_running = true;
     // A wallpaper always starts attached to the desktop; the worker thread
-    // will correct this if AttachWindowToDesktop fails.  Setting it early
+    // will correct this if WallpaperHost::Attach fails.  Setting it early
     // on the main thread ensures that the frontend sees the correct value
     // when it polls getIsAttached() after startWallpaper() returns.
     m_attached = true;

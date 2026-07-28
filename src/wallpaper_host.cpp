@@ -1,8 +1,19 @@
-#include "animura/wallpaper_host.hpp"
-#include "animura/win32_utils.hpp"
+/**
+ * @file wallpaper_host.cpp
+ * @brief Implementation of the RAII-style wallpaper window attachment manager.
+ *
+ * Handles three platform-specific attachment paths: Windows 7 legacy,
+ * ModernRaised (Windows 8+), and Classic. See the header for the full
+ * interface documentation.
+ *
+ * @see WallpaperHost, DesktopHostInfo
+ */
 
-#include <QDebug>
-#include <iostream>
+#include <wallpaper_host.hpp>
+#include <win32_utils.hpp>
+#include <Logger.hpp>
+
+#include <VersionHelpers.h>
 
 namespace animura::desktop {
 
@@ -37,28 +48,101 @@ WallpaperHost& WallpaperHost::operator=(WallpaperHost&& other) noexcept {
 }
 
 bool WallpaperHost::Attach(HWND hwndWallpaper) {
-    if (!IsWindow(hwndWallpaper)) return false;
-    if (!m_info.IsValid()) return false;
-    if (m_attached) return false;
+    if (!IsWindow(hwndWallpaper)) {
+        LOG_ERROR("Attach: invalid window handle");
+        return false;
+    }
+    if (!m_info.IsValid()) {
+        LOG_ERROR("Attach: invalid desktop host info (no host or DefView)");
+        return false;
+    }
+    if (m_attached) {
+        LOG_WARNING("Attach: already attached");
+        return false;
+    }
 
     m_hwndWallpaper = hwndWallpaper;
 
-    // 1. Reparent into the shell hierarchy.
-    if (!SetParent(hwndWallpaper, m_info.hwndHost)) {
-        return false;
+    RECT prct;
+    GetWindowRect(m_info.hwndHost, &prct);
+
+    if (IsWindows7OrGreater() && !IsWindows8OrGreater()) {
+        if (SetParent(hwndWallpaper, m_info.hwndProgman) == 0) {
+            LOG_ERROR("Attach: SetParent failed (Win7 path), error " << GetLastError());
+            m_hwndWallpaper = nullptr;
+            return false;
+        }
+    }
+    else {
+        if (m_info.layout == DesktopLayout::ModernRaised) {
+            win32::SanitizeWindowStyles(hwndWallpaper, true);
+            // Adds WS_EX_LAYERED if required.
+            // Note: Godot fails to apply WS_EX_LAYERED if attached after SetParent.
+            win32::SetWindowTransparency(hwndWallpaper, 255);
+
+            if (SetParent(hwndWallpaper, m_info.hwndProgman) == 0) {
+                LOG_ERROR("Attach: SetParent failed (ModernRaised), error " << GetLastError());
+                m_hwndWallpaper = nullptr;
+                return false;
+            }
+
+            int windowFlags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+
+            SetWindowPos(hwndWallpaper,
+                m_info.hwndDefView,
+                0,
+                0,
+                0,
+                0,
+                windowFlags);
+
+            EnsureWorkerWZOrder();
+        }
+        else {
+            if (SetParent(hwndWallpaper, m_info.hwndHost) == 0) {
+                LOG_ERROR("Attach: SetParent failed, error " << GetLastError());
+                m_hwndWallpaper = nullptr;
+                return false;
+            }
+        }
     }
 
-    // 2. Strip chrome and make it a proper child window.
-    ApplyHostStyles(hwndWallpaper);
-
-    // 3. Size to the virtual screen and push behind icons.
-    if (!PositionAndLayer(hwndWallpaper)) {
-        SetParent(hwndWallpaper, nullptr); // Rollback
+    if (!SetWindowPos(hwndWallpaper,
+                      HWND_BOTTOM,
+                      0,
+                      0,
+                      prct.right - prct.left,
+                      prct.bottom - prct.top,
+                      SWP_NOACTIVATE | SWP_NOZORDER))
+    {
+        LOG_ERROR("Attach: SetWindowPos failed, error " << GetLastError());
+        SetParent(hwndWallpaper, nullptr);
+        m_hwndWallpaper = nullptr;
         return false;
     }
+    RefreshDesktop();
 
     m_attached = true;
+    LOG_INFO("Wallpaper window attached to desktop host");
     return true;
+}
+
+void WallpaperHost::EnsureWorkerWZOrder() {
+    if (m_info.layout != DesktopLayout::ModernRaised)
+        return;
+
+    if (win32::GetLastChildWindow(m_info.hwndProgman) != m_info.hwndHost)
+    {
+        UINT windowFlags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+
+        SetWindowPos(m_info.hwndHost,
+            HWND_BOTTOM,
+            0,
+            0,
+            0,
+            0,
+            windowFlags);
+    }
 }
 
 bool WallpaperHost::Detach() {
@@ -78,50 +162,18 @@ bool WallpaperHost::Detach() {
     SetWindowPos(m_hwndWallpaper, HWND_BOTTOM, 0, 0, 0, 0,
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED);
 
+    LOG_INFO("Wallpaper window detached from desktop host");
     m_attached = false;
     m_hwndWallpaper = nullptr;
     return true;
 }
 
-bool WallpaperHost::UpdateZOrder() {
-    if (!m_attached || !IsWindow(m_hwndWallpaper)) return false;
-    return PositionAndLayer(m_hwndWallpaper);
-}
+void WallpaperHost::RefreshDesktop() {
+    // Otherwise will destroy the current WorkerW
+    if (m_info.layout == DesktopLayout::ModernRaised)
+        return;
 
-bool WallpaperHost::ApplyHostStyles(HWND hwnd) {
-    win32::SanitizeWindowStyles(hwnd, true);
-
-    // Force style update without triggering activation.
-    SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
-                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-    return true;
-}
-
-bool WallpaperHost::PositionAndLayer(HWND hwnd) {
-    const auto geo = win32::GetVirtualScreenGeometry();
-
-    // In all layouts we want the wallpaper at the bottom of the host's
-    // child Z-order so that DefView (icons) renders above us.
-    BOOL ok = SetWindowPos(hwnd, HWND_BOTTOM,
-                           geo.x, geo.y, geo.width, geo.height,
-                           SWP_NOACTIVATE | SWP_SHOWWINDOW);
-
-    if (!ok) return false;
-
-    // Modern Raised layout special case:
-    // Progman children: [DefView (top)] [our window] [WorkerW (bottom)]
-    // We must sandwich ourselves between DefView and the system WorkerW.
-    if (m_info.layout == DesktopLayout::ModernRaised && m_info.hwndWorkerW) {
-        // First put our window at the absolute bottom of Progman children.
-        SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0,
-                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-
-        // Then push the system WorkerW even lower, placing us above it.
-        SetWindowPos(m_info.hwndWorkerW, HWND_BOTTOM, 0, 0, 0, 0,
-                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-    }
-
-    return true;
+    SystemParametersInfo(SPI_SETDESKWALLPAPER, 0, nullptr, SPIF_UPDATEINIFILE);
 }
 
 } // namespace animura::desktop
