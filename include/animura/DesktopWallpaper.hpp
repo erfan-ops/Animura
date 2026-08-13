@@ -1,5 +1,5 @@
 /**
- * @file desktop_wallpaper.hpp
+ * @file DesktopWallpaper.hpp
  * @brief Thin wrapper around the Windows IDesktopWallpaper COM interface
  *        with a registry-based fallback for wallpaper image save/restore.
  *

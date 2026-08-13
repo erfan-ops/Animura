@@ -1,12 +1,12 @@
 /**
- * @file desktop_host_resolver.cpp
+ * @file DesktopHostResolver.cpp
  * @brief Implementation of the Windows shell window hierarchy probe.
  *
  * @see DesktopHostResolver, DesktopHostInfo, DesktopLayout
  */
 
-#include <desktop_host_resolver.hpp>
-#include <win32_utils.hpp>
+#include <DesktopHostResolver.hpp>
+#include <Win32Utils.hpp>
 #include <Logger.hpp>
 
 #include <VersionHelpers.h>
@@ -43,6 +43,7 @@ DesktopHostInfo DesktopHostResolver::Resolve() {
 
     // Fallback: direct search if enumeration failed (rare).
     if (!result.defView) {
+        LOG_INFO("SHELLDLL_DefView not found via enumeration, attempting direct search");
         result.defView = FindWindowW(L"SHELLDLL_DefView", nullptr);
         if (result.defView) {
             result.parent = GetParent(result.defView);
@@ -55,7 +56,7 @@ DesktopHostInfo DesktopHostResolver::Resolve() {
     }
 
     info.hwndDefView = result.defView;
-    info.layout = ClassifyLayout(info.hwndProgman, result.parent, result.defView);
+    info.layout = ClassifyLayout(info.hwndProgman, result.parent);
 
     LOG_DEBUG("Desktop layout classified: "
               << (info.layout == DesktopLayout::Classic ? "Classic" :
@@ -99,10 +100,23 @@ void DesktopHostResolver::EnsureShellWorkerInitialized(HWND hwndProgman) {
     // Lively and other engines send 0x052C with wParam=0xD.
     // lParam varies by Windows build (0 or 1). We send both to be thorough.
     DWORD_PTR result = 0;
-    SendMessageTimeoutW(hwndProgman, kShellWorkerMessage, 0xD, 0,
+    LRESULT r0 = SendMessageTimeoutW(hwndProgman, kShellWorkerMessage, 0xD, 0,
                         SMTO_NORMAL, 1000, &result);
-    SendMessageTimeoutW(hwndProgman, kShellWorkerMessage, 0xD, 1,
+    if (r0 == 0) {
+        LOG_WARNING("SendMessageTimeoutW with lParam 0 returned 0");
+    }
+    LRESULT r1 = SendMessageTimeoutW(hwndProgman, kShellWorkerMessage, 0xD, 1,
                         SMTO_NORMAL, 1000, &result);
+    if (r1 == 0) {
+        LOG_WARNING("SendMessageTimeoutW with lParam 1 returned 0");
+    }
+    
+    // Some engines send 0x052C with wParam=0 and lParam=0. We send this too.
+    LRESULT r2 = SendMessageTimeoutW(hwndProgman, kShellWorkerMessage, 0, 0,
+                        SMTO_NORMAL, 1000, &result);
+    if (r2 == 0) {
+        LOG_WARNING("SendMessageTimeoutW with wParam 0 and lParam 0 returned 0");
+    }
 }
 
 // ------------------------------------------------------------------
@@ -135,10 +149,9 @@ DesktopHostResolver::FindDefViewAndParent() {
 // Step 3: Classify layout based on parent identity & Progman styles
 // ------------------------------------------------------------------
 DesktopLayout DesktopHostResolver::ClassifyLayout(HWND hwndProgman,
-                                                  HWND hwndParent,
-                                                  HWND /*hwndDefView*/) {
-    const bool isModern =
-        win32::HasExtendedStyle(hwndProgman, WS_EX_NOREDIRECTIONBITMAP);
+                                                  HWND hwndParent) {
+    // const bool isModern =
+    //     win32::HasExtendedStyle(hwndProgman, WS_EX_NOREDIRECTIONBITMAP);
 
     if (hwndParent == hwndProgman) {
         // DefView lives directly under Progman.

@@ -1,12 +1,12 @@
 /**
- * @file win32_utils.cpp
+ * @file Win32Utils.cpp
  * @brief Implementation of Win32 window style, geometry, and transparency
  *        utility functions.
  *
  * @see animura::win32
  */
 
-#include <win32_utils.hpp>
+#include <Win32Utils.hpp>
 
 #include <combaseapi.h>
 

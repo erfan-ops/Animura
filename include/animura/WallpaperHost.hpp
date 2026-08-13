@@ -1,5 +1,5 @@
 /**
- * @file wallpaper_host.hpp
+ * @file WallpaperHost.hpp
  * @brief RAII-style wrapper that manages the lifecycle of a wallpaper window
  *        attached to a desktop shell host.
  *
@@ -21,7 +21,7 @@
 
 #pragma once
 
-#include <desktop_host_resolver.hpp>
+#include <DesktopHostResolver.hpp>
 
 namespace animura::desktop {
 

@@ -1,5 +1,5 @@
 /**
- * @file desktop_host_resolver.hpp
+ * @file DesktopHostResolver.hpp
  * @brief Desktop shell host resolution — finds the correct window to parent
  *        a wallpaper module to.
  *
@@ -167,8 +167,7 @@ private:
      * @return The detected DesktopLayout.
      */
     [[nodiscard]] DesktopLayout ClassifyLayout(HWND hwndProgman,
-                                               HWND hwndParent,
-                                               HWND hwndDefView);
+                                               HWND hwndParent);
 
     /** @brief True if running on Windows 7 (affects SetParent path). */
     bool isWin7{false};

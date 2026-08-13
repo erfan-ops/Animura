@@ -88,10 +88,6 @@ Animura/                              # Repository root
 ├── cmake/                            # CMake helper scripts
 │   └── build-frontend.cmake          # npm build invocation script
 │
-├── lib/                              # Prebuilt static libraries
-│   ├── wallpaper_host_static_mt.lib  # Release desktop integration
-│   └── wallpaper_host_static_mtd.lib # Debug desktop integration
-│
 ├── build/                            # Build output (generated, not committed)
 │   ├── Release/
 │   │   ├── Animura.exe
@@ -139,7 +135,7 @@ Animura/                              # Repository root
 ## Entry Points
 
 | Component | Entry Point | Type |
-|---|---|---|
+| --------- | ----------- | ---- |
 | Host application | `src/main.cpp` → `main()` | Standard C++ entry |
 | Module DLL | `src/module.cpp` → `createModule()` | `extern "C"` DLL export |
 | React frontend | `frontend/src/main.tsx` → `ReactDOM.createRoot` | React 18 entry |

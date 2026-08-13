@@ -1,5 +1,5 @@
 /**
- * @file wallpaper_host.cpp
+ * @file WallpaperHost.cpp
  * @brief Implementation of the RAII-style wallpaper window attachment manager.
  *
  * Handles three platform-specific attachment paths: Windows 7 legacy,
@@ -9,8 +9,8 @@
  * @see WallpaperHost, DesktopHostInfo
  */
 
-#include <wallpaper_host.hpp>
-#include <win32_utils.hpp>
+#include <WallpaperHost.hpp>
+#include <Win32Utils.hpp>
 #include <Logger.hpp>
 
 #include <VersionHelpers.h>
@@ -86,6 +86,8 @@ bool WallpaperHost::Attach(HWND hwndWallpaper) {
                 return false;
             }
 
+            ShowWindow(hwndWallpaper, SW_SHOW);
+
             int windowFlags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
 
             SetWindowPos(hwndWallpaper,
@@ -113,7 +115,7 @@ bool WallpaperHost::Attach(HWND hwndWallpaper) {
                       0,
                       prct.right - prct.left,
                       prct.bottom - prct.top,
-                      SWP_NOACTIVATE | SWP_NOZORDER))
+                      SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER))
     {
         LOG_ERROR("Attach: SetWindowPos failed, error " << GetLastError());
         SetParent(hwndWallpaper, nullptr);
@@ -128,14 +130,17 @@ bool WallpaperHost::Attach(HWND hwndWallpaper) {
 }
 
 void WallpaperHost::EnsureWorkerWZOrder() {
-    if (m_info.layout != DesktopLayout::ModernRaised)
+    if (m_info.layout != DesktopLayout::ModernRaised) {
+        LOG_ERROR("Not modern raised why are we even seeing this???");
         return;
+    }
 
-    if (win32::GetLastChildWindow(m_info.hwndProgman) != m_info.hwndHost)
-    {
+    if (win32::GetLastChildWindow(m_info.hwndProgman) != m_info.hwndWorkerW) {
+        LOG_ERROR("Unexpected WorkerW Z-order.");
+
         UINT windowFlags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
 
-        SetWindowPos(m_info.hwndHost,
+        SetWindowPos(m_info.hwndWorkerW,
             HWND_BOTTOM,
             0,
             0,

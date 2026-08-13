@@ -20,13 +20,13 @@
  *   returns, ensuring rendering library teardown on the correct thread.
  */
 
-#include "WallpaperController.hpp"
-#include "AppSettings.hpp"
-#include "JsonUtils.hpp"
-#include "SettingsSchemaValidator.hpp"
-#include "ZipExtractor.hpp"
-#include "animura/desktop_host_resolver.hpp"
-#include "animura/wallpaper_host.hpp"
+#include <WallpaperController.hpp>
+#include <AppSettings.hpp>
+#include <JsonUtils.hpp>
+#include <SettingsSchemaValidator.hpp>
+#include <ZipExtractor.hpp>
+#include <DesktopHostResolver.hpp>
+#include <WallpaperHost.hpp>
 
 #include <filesystem>
 

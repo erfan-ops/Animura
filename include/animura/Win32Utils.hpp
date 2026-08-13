@@ -1,5 +1,5 @@
 /**
- * @file win32_utils.hpp
+ * @file Win32Utils.hpp
  * @brief Win32 window style, geometry, and transparency utility functions.
  *
  * These free functions provide common Win32 window manipulation patterns

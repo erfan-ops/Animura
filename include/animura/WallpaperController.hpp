@@ -7,10 +7,10 @@
 #include <atomic>
 #include <memory>
 
-#include "ModuleCatalog.hpp"
-#include "ModuleLibrary.hpp"
-#include "IWallpaperModule.hpp"
-#include <desktop_wallpaper.hpp>
+#include <ModuleCatalog.hpp>
+#include <ModuleLibrary.hpp>
+#include <IWallpaperModule.hpp>
+#include <DesktopWallpaper.hpp>
 
 namespace animura::desktop {
     class WallpaperHost;

@@ -1,12 +1,12 @@
 /**
- * @file desktop_wallpaper.cpp
+ * @file DesktopWallpaper.cpp
  * @brief Implementation of the IDesktopWallpaper COM wrapper with registry
  *        fallback for desktop wallpaper image save/restore.
  *
  * @see SystemWallpaperBridge
  */
 
-#include <desktop_wallpaper.hpp>
+#include <DesktopWallpaper.hpp>
 #include <Logger.hpp>
 
 

@@ -30,7 +30,7 @@ Module sources live separately at `E:/coding/C/live-wallpaper-modules/<name>/`.
 ### Key Classes
 
 | Class | File | Role |
-|---|---|---|
+| ----- | ---- | ---- |
 | `WallpaperController` | `src/WallpaperController.cpp` | Central orchestrator — module lifecycle, worker thread |
 | `WebView2Host` | `src/WebView2Host.cpp` | Embeds Edge WebView2 in a QWidget, hosts React UI |
 | `NativeBridge` | `src/NativeBridge.cpp` | COM `IDispatch` object — JS ↔ C++ communication |
@@ -41,10 +41,10 @@ Module sources live separately at `E:/coding/C/live-wallpaper-modules/<name>/`.
 | `SettingsSchemaValidator` | `src/SettingsSchemaValidator.cpp` | Recursive JSON validation against schema |
 | `AppSettings` | `src/AppSettings.cpp` | Application-scoped persistent settings (singleton) |
 | `Paths` | `src/Paths.cpp` | Standardized filesystem paths via SHGetKnownFolderPath |
-| `DesktopHostResolver` | `src/desktop_host_resolver.cpp` | Probes shell window hierarchy for the correct WorkerW/Progman host |
-| `WallpaperHost` | `src/wallpaper_host.cpp` | RAII-style Attach(hwnd)/Detach() for wallpaper module windows |
-| `SystemWallpaperBridge` | `src/desktop_wallpaper.cpp` | Saves/restores static desktop wallpaper via COM + registry fallback |
-| `win32_utils` | `src/win32_utils.cpp` | Free functions for window style sanitization, geometry, transparency |
+| `DesktopHostResolver` | `src/DesktopHostResolver.cpp` | Probes shell window hierarchy for the correct WorkerW/Progman host |
+| `WallpaperHost` | `src/WallpaperHost.cpp` | RAII-style Attach(hwnd)/Detach() for wallpaper module windows |
+| `SystemWallpaperBridge` | `src/DesktopWallpaper.cpp` | Saves/restores static desktop wallpaper via COM + registry fallback |
+| `Win32Utils` | `src/Win32Utils.cpp` | Free functions for window style sanitization, geometry, transparency |
 
 ### Critical Architecture Rules
 

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.30)
 
-project(Animura VERSION 1.2.3 LANGUAGES CXX)
+project(Animura VERSION 1.5.0 LANGUAGES CXX)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
@@ -11,7 +11,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-# Match the static CRT used by wallpaper_host (/MT, /MTd).
+# Match the static CRT (/MT, /MTd).
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 # ── Qt 6 (Core, Gui, Network, Widgets — QML/Quick replaced by WebView2 + React) ──
@@ -66,10 +66,10 @@ set(ANIMURA_SOURCES
     src/WebView2Host.cpp
     src/ZipExtractor.cpp
     src/Logger.cpp
-    src/desktop_host_resolver.cpp
-    src/wallpaper_host.cpp
-    src/win32_utils.cpp
-    src/desktop_wallpaper.cpp
+    src/DesktopHostResolver.cpp
+    src/WallpaperHost.cpp
+    src/Win32Utils.cpp
+    src/DesktopWallpaper.cpp
 )
 
 # ── MOC headers (Qt meta-object compiler — Q_OBJECT classes) ──
