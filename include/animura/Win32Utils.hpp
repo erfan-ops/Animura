@@ -96,6 +96,21 @@ struct VirtualScreenGeometry {
 void AddWindowStyle(HWND hwnd, LONG_PTR styleToAdd);
 
 /**
+ * @brief Reparents a window, distinguishing success from failure correctly.
+ *
+ * `SetParent()` returns the *previous* parent window, which is NULL whenever
+ * the window was previously top-level — so a NULL return on its own does not
+ * mean the call failed. This wrapper clears the last error before calling and
+ * treats a non-zero `GetLastError()` afterwards as the only failure signal.
+ *
+ * @param child  Window to reparent.
+ * @param parent New parent window (Progman or a WorkerW), or nullptr to
+ *               detach the window back to the desktop.
+ * @return true if the reparent succeeded.
+ */
+[[nodiscard]] bool TrySetParent(HWND child, HWND parent);
+
+/**
  * @brief Makes a window layered and sets its overall transparency.
  *
  * Adds WS_EX_LAYERED as an extended style if not already present, then

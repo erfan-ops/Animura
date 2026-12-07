@@ -2,9 +2,12 @@
  * @file WallpaperHost.cpp
  * @brief Implementation of the RAII-style wallpaper window attachment manager.
  *
- * Handles three platform-specific attachment paths: Windows 7 legacy,
- * ModernRaised (Windows 8+), and Classic. See the header for the full
- * interface documentation.
+ * Handles the two layout-specific attachment paths — ModernRaised (layered
+ * child of the shell's WorkerW wallpaper surface, with a layered Progman
+ * fallback) and Classic (child of the wallpaper WorkerW). The Windows 7 legacy
+ * behaviour is decided in DesktopHostResolver and arrives here as a Classic
+ * layout pointing at Progman. See the header for the full interface
+ * documentation.
  *
  * @see WallpaperHost, DesktopHostInfo
  */
@@ -12,8 +15,6 @@
 #include <WallpaperHost.hpp>
 #include <Win32Utils.hpp>
 #include <Logger.hpp>
-
-#include <VersionHelpers.h>
 
 namespace animura::desktop {
 
@@ -61,67 +62,104 @@ bool WallpaperHost::Attach(HWND hwndWallpaper) {
         return false;
     }
 
-    m_hwndWallpaper = hwndWallpaper;
-
-    RECT prct;
-    GetWindowRect(m_info.hwndHost, &prct);
-
-    if (IsWindows7OrGreater() && !IsWindows8OrGreater()) {
-        if (SetParent(hwndWallpaper, m_info.hwndProgman) == 0) {
-            LOG_ERROR("Attach: SetParent failed (Win7 path), error " << GetLastError());
-            m_hwndWallpaper = nullptr;
+    // The shell can replace its windows between Resolve() and Attach()
+    // (explorer restart, the desktop being raised/un-raised, a display change).
+    // Re-resolve when any handle we cached is no longer a window, instead of
+    // parenting to a dead HWND.
+    const bool staleHost =
+        !IsWindow(m_info.hwndProgman) ||
+        !IsWindow(m_info.hwndDefView) ||
+        (m_info.hwndWorkerW && !IsWindow(m_info.hwndWorkerW)) ||
+        !IsWindow(m_info.hwndHost);
+    if (staleHost) {
+        LOG_WARNING("Attach: cached desktop handles are stale, re-resolving");
+        DesktopHostResolver resolver;
+        m_info = resolver.Resolve();
+        if (!m_info.IsValid()) {
+            LOG_ERROR("Attach: desktop host could not be re-resolved");
             return false;
         }
     }
-    else {
-        if (m_info.layout == DesktopLayout::ModernRaised) {
-            win32::SanitizeWindowStyles(hwndWallpaper, true);
-            // Adds WS_EX_LAYERED if required.
-            // Note: Godot fails to apply WS_EX_LAYERED if attached after SetParent.
-            win32::SetWindowTransparency(hwndWallpaper, 255);
 
-            if (SetParent(hwndWallpaper, m_info.hwndProgman) == 0) {
-                LOG_ERROR("Attach: SetParent failed (ModernRaised), error " << GetLastError());
-                m_hwndWallpaper = nullptr;
-                return false;
-            }
+    m_hwndWallpaper = hwndWallpaper;
 
-            ShowWindow(hwndWallpaper, SW_SHOW);
+    const bool isRaised = m_info.layout == DesktopLayout::ModernRaised;
+    const bool progmanHost = isRaised && m_info.hwndHost == m_info.hwndProgman;
 
-            int windowFlags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
-
-            SetWindowPos(hwndWallpaper,
-                m_info.hwndDefView,
-                0,
-                0,
-                0,
-                0,
-                windowFlags);
-
-            EnsureWorkerWZOrder();
-        }
-        else {
-            if (SetParent(hwndWallpaper, m_info.hwndHost) == 0) {
-                LOG_ERROR("Attach: SetParent failed, error " << GetLastError());
-                m_hwndWallpaper = nullptr;
-                return false;
-            }
-        }
+    if (isRaised) {
+        // Raised desktops need a layered child so DWM composites the renderer's
+        // surface. Apply this *before* SetParent: changing WS_EX_LAYERED after
+        // reparenting does not reliably take effect for hardware renderers.
+        win32::SanitizeWindowStyles(hwndWallpaper, true);
+        win32::SetWindowTransparency(hwndWallpaper, 255);
     }
 
-    if (!SetWindowPos(hwndWallpaper,
-                      HWND_BOTTOM,
-                      0,
-                      0,
-                      prct.right - prct.left,
-                      prct.bottom - prct.top,
-                      SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER))
-    {
-        LOG_ERROR("Attach: SetWindowPos failed, error " << GetLastError());
-        SetParent(hwndWallpaper, nullptr);
+    if (!win32::TrySetParent(hwndWallpaper, m_info.hwndHost)) {
+        LOG_ERROR("Attach: SetParent failed ("
+                  << (isRaised ? "ModernRaised" : "Classic")
+                  << "), error " << GetLastError());
         m_hwndWallpaper = nullptr;
         return false;
     }
+
+    if (isRaised) {
+        ShowWindow(hwndWallpaper, SW_SHOW);
+    }
+
+    if (progmanHost) {
+        // No WorkerW was available: our window is a sibling of SHELLDLL_DefView.
+        // Insert it directly below the icon layer so it remains behind icons.
+        SetWindowPos(hwndWallpaper,
+            m_info.hwndDefView,
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+
+        EnsureWorkerWZOrder();
+    }
+
+    // Cover the host's client area. The position is parent-relative and all
+    // hosts span the virtual screen, so (0,0) is the virtual-screen origin.
+    // The Z-order is deliberately left alone here.
+    RECT hostRect{};
+    GetWindowRect(m_info.hwndHost, &hostRect);
+
+    if (!SetWindowPos(hwndWallpaper,
+                      nullptr,
+                      0,
+                      0,
+                      hostRect.right - hostRect.left,
+                      hostRect.bottom - hostRect.top,
+                      SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER))
+    {
+        LOG_ERROR("Attach: SetWindowPos failed, error " << GetLastError());
+        (void)win32::TrySetParent(hwndWallpaper, nullptr);
+        m_hwndWallpaper = nullptr;
+        return false;
+    }
+
+    if (isRaised) {
+        // After a GL/D3D window is reparented and restyled, its presentation
+        // surface can remain stale until the window receives a size change.
+        // GLFW in particular will not present again when the new host has the
+        // same dimensions as the window's creation size. Nudge the size by one
+        // pixel and restore it so the renderer recreates / re-binds its surface.
+        const int width  = hostRect.right - hostRect.left;
+        const int height = hostRect.bottom - hostRect.top;
+        if (width > 1 && height > 1) {
+            SetWindowPos(hwndWallpaper, nullptr, 0, 0, width - 1, height,
+                         SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER |
+                             SWP_FRAMECHANGED);
+            Sleep(50);
+            SetWindowPos(hwndWallpaper, nullptr, 0, 0, width, height,
+                         SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER |
+                             SWP_FRAMECHANGED);
+            Sleep(50);
+        }
+    }
+
     RefreshDesktop();
 
     m_attached = true;
@@ -130,8 +168,16 @@ bool WallpaperHost::Attach(HWND hwndWallpaper) {
 }
 
 void WallpaperHost::EnsureWorkerWZOrder() {
-    if (m_info.layout != DesktopLayout::ModernRaised) {
-        LOG_ERROR("Not modern raised why are we even seeing this???");
+    if (m_info.layout != DesktopLayout::ModernRaised ||
+        m_info.hwndHost != m_info.hwndProgman) {
+        LOG_DEBUG("EnsureWorkerWZOrder: only applicable to the raised "
+                  "Progman-fallback layout");
+        return;
+    }
+
+    // The WorkerW is optional — the shell may not have created it yet.
+    if (!m_info.hwndWorkerW || !IsWindow(m_info.hwndWorkerW) ||
+        !m_info.hwndProgman || !IsWindow(m_info.hwndProgman)) {
         return;
     }
 

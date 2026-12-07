@@ -62,6 +62,23 @@ void AddWindowStyle (HWND hwnd, LONG_PTR styleToAdd) {
     SetWindowLongPtr(hwnd, GWL_STYLE, newStyle);
 }
 
+bool TrySetParent(HWND child, HWND parent) {
+    // A null parent is valid: it detaches the window back to the desktop.
+    if (!child) return false;
+
+    // SetParent returns the previous parent, which is NULL for a top-level window.
+    // Clear the last error first so a NULL result is not mistaken for a failure.
+    SetLastError(ERROR_SUCCESS);
+    SetParent(child, parent);
+
+    const DWORD error = GetLastError();
+    if (error != ERROR_SUCCESS) {
+        SetLastError(error); // Preserve it for the caller's logging.
+        return false;
+    }
+    return true;
+}
+
 void SetWindowTransparency(HWND hwnd, BYTE transparency) {
     LONG_PTR exStyle = GetWindowExStyle(hwnd);
     if ((exStyle & WS_EX_LAYERED) == 0)

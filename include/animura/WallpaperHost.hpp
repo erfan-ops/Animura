@@ -8,10 +8,15 @@
  * correct shell window. The destructor automatically detaches if still
  * attached, ensuring the desktop is left in a clean state.
  *
- * The attachment logic handles three platform-specific paths:
- * - Windows 7 (legacy SetParent to Progman)
- * - ModernRaised (SetParent to Progman, Z-order below DefView)
- * - Classic (SetParent directly to the WorkerW host)
+ * The attachment logic handles two layout-specific paths, chosen by the
+ * DesktopLayout in the resolved DesktopHostInfo:
+ * - ModernRaised: a layered child of the shell's WorkerW wallpaper surface,
+ *   with a fallback to a layered child of Progman when no WorkerW exists.
+ *   Renderer surfaces (OpenGL/D3D) are only presented reliably under WorkerW.
+ * - Classic: SetParent directly to the wallpaper WorkerW host.
+ *
+ * Windows 7 is expressed as Classic + Progman by DesktopHostResolver, so this
+ * class needs no OS-version check.
  *
  * @note Despite RAII-style cleanup in the destructor, the resource (wallpaper
  *       HWND) is acquired via a separate Attach() call, not at construction.
@@ -76,13 +81,14 @@ public:
      * @brief Attaches a wallpaper module window to the resolved desktop
      *        host.
      *
-     * The window is reparented, resized to cover the host, and pushed to
-     * the bottom of the Z-order so it sits behind desktop icons.
+     * The window is reparented and resized to cover the host so it sits
+     * behind desktop icons.
      *
      * On Windows 7, the window is parented directly to Progman.
-     * On Windows 8+ with ModernRaised layout, the window is parented to
-     * Progman and Z-ordered below SHELLDLL_DefView with transparency
-     * applied.
+     * On Windows 8+ with ModernRaised layout, the window is made layered and
+     * parented to the WorkerW wallpaper surface when available; when that
+     * surface is missing it is parented to Progman and Z-ordered below
+     * SHELLDLL_DefView.
      * On Windows 8+ with Classic layout, the window is parented to the
      * WorkerW host window.
      *
@@ -105,9 +111,10 @@ public:
 
     /**
      * @brief Ensures the WorkerW window is at the bottom of the Z-order
-     *        under Progman (ModernRaised layout only).
+     *        under Progman (ModernRaised Progman-fallback path only).
      *
-     * No-op for Classic layout. Called automatically by Attach().
+     * No-op unless the window was parented directly to Progman. Called
+     * automatically by Attach() for that fallback.
      */
     void EnsureWorkerWZOrder();
 

@@ -32,9 +32,10 @@ namespace animura::desktop {
  * The two variants reflect different Windows shell architectures:
  * - **Classic**: A top-level WorkerW owns SHELLDLL_DefView. The module
  *   window is parented directly to that WorkerW.
- * - **ModernRaised**: Progman owns SHELLDLL_DefView, and a sibling
- *   WorkerW sits behind it. The module window is parented to Progman
- *   and Z-ordered below DefView. This is the default on Windows 8+.
+ * - **ModernRaised**: Progman owns SHELLDLL_DefView, and a child WorkerW
+ *   provides the wallpaper surface behind it. The module window is
+ *   parented to that WorkerW; when it is unavailable, a layered child of
+ *   Progman is used as a fallback. This is the default on Windows 8+.
  */
 enum class DesktopLayout {
     Classic,           ///< WorkerW (top-level) owns SHELLDLL_DefView.
@@ -58,9 +59,30 @@ enum class DesktopLayout {
  *       should construct instances.
  */
 struct DesktopHostInfo {
-    HWND hwndHost{nullptr};      ///< The window to call SetParent() on.
+    /**
+     * @brief The window to call SetParent() on.
+     *
+     * - **ModernRaised**: the shell's WorkerW wallpaper surface when it
+     *   exists. Hardware-rendered windows are not presented when parented
+     *   directly to Progman on this layout. If no WorkerW exists, this is
+     *   `hwndProgman` and the window is a layered child below DefView.
+     * - **Classic**: the WorkerW that sits below the icon layer.
+     * - **Windows 7**: `hwndProgman`.
+     *
+     * Falls back to `hwndProgman` whenever no WorkerW could be found, so a
+     * missing WorkerW never prevents attachment.
+     */
+    HWND hwndHost{nullptr};
     HWND hwndDefView{nullptr};   ///< SHELLDLL_DefView handle (icon container).
-    HWND hwndWorkerW{nullptr};   ///< WorkerW handle, if applicable (Z-order).
+    /**
+     * @brief WorkerW handle, when one exists.
+     *
+     * On a raised desktop this is the shell's wallpaper surface *inside*
+     * Progman and is the preferred parent for module windows. It may
+     * legitimately be null — the shell creates it asynchronously — which
+     * must not block attachment.
+     */
+    HWND hwndWorkerW{nullptr};
     HWND hwndProgman{nullptr};   ///< Progman handle (desktop root window).
     DesktopLayout layout{DesktopLayout::Classic};  ///< Detected shell layout.
 
@@ -68,7 +90,8 @@ struct DesktopHostInfo {
      * @brief Returns true if the resolved info contains the minimum
      *        handles required for wallpaper attachment.
      *
-     * Both hwndHost and hwndDefView must be non-null.
+     * Both hwndHost and hwndDefView must be non-null. hwndWorkerW is
+     * deliberately not required because the resolver falls back to Progman.
      */
     [[nodiscard]] bool IsValid() const noexcept {
         return hwndHost != nullptr && hwndDefView != nullptr;
@@ -85,8 +108,8 @@ struct DesktopHostInfo {
  *
  * Resolution follows a three-step process:
  * 1. **EnsureShellWorkerInitialized**: Sends the undocumented
- *    `0x052C` message to Progman with both `lParam=0` and `lParam=1`
- *    to guarantee a WorkerW exists (referenced from Lively Wallpaper).
+ *    `0x052C` message to Progman with `wParam=0xD, lParam=1` to reveal
+ *    the shell worker (referenced from Lively Wallpaper).
  * 2. **FindDefViewAndParent**: Enumerates top-level windows to locate
  *    SHELLDLL_DefView and its parent.
  * 3. **ClassifyLayout**: Inspects Progman's extended styles and
@@ -128,10 +151,9 @@ private:
      * @brief Sends the undocumented shell-worker message (0x052C) to
      *        Progman to ensure a WorkerW window is present.
      *
-     * Sends the message twice — once with lParam=0, once with
-     * lParam=1 — because different Windows versions respond to
-     * different parameter values. The exact mechanics are
-     * reverse-engineered; the dual-send guarantees coverage.
+     * The shell only recognises wParam=0xD, lParam=1 for this purpose.
+     * A zero message result is normal; a real failure is reported through
+     * GetLastError()/timeout.
      *
      * @param hwndProgman Handle to the Progman window.
      */
@@ -156,18 +178,22 @@ private:
      * @brief Classifies the shell layout by inspecting Progman's
      *        extended styles and child window hierarchy.
      *
-     * If SHELLDLL_DefView is a direct child of Progman, the layout
-     * is ModernRaised. Otherwise, the layout is Classic (WorkerW
-     * owns DefView).
+     * The layout is ModernRaised when Progman carries
+     * `WS_EX_NOREDIRECTIONBITMAP` (the "raised desktop with layered
+     * ShellView") or when SHELLDLL_DefView is a direct child of Progman.
+     * Otherwise it is Classic, where a top-level WorkerW owns DefView and
+     * the wallpaper surface is its next sibling in Z-order.
      *
-     * @param hwndProgman Handle to Progman.
-     * @param hwndParent  The parent window of SHELLDLL_DefView.
-     * @param hwndDefView Handle to SHELLDLL_DefView (currently
-     *                    reserved for future diagnostics).
+     * @param hwndProgman      Handle to Progman.
+     * @param hwndParent       The parent window of SHELLDLL_DefView.
+     * @param isRaisedDesktop  Whether Progman had
+     *                         `WS_EX_NOREDIRECTIONBITMAP` when sampled
+     *                         *before* the shell worker message was sent.
      * @return The detected DesktopLayout.
      */
     [[nodiscard]] DesktopLayout ClassifyLayout(HWND hwndProgman,
-                                               HWND hwndParent);
+                                               HWND hwndParent,
+                                               bool isRaisedDesktop);
 
     /** @brief True if running on Windows 7 (affects SetParent path). */
     bool isWin7{false};

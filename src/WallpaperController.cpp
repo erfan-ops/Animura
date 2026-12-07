@@ -27,6 +27,7 @@
 #include <ZipExtractor.hpp>
 #include <DesktopHostResolver.hpp>
 #include <WallpaperHost.hpp>
+#include <Win32Utils.hpp>
 
 #include <filesystem>
 
@@ -200,7 +201,11 @@ void WallpaperController::startWorker(const ModuleInfo& info) {
                 std::move(hostInfo));
 
             // Prepare Window — show it and attach to the desktop host.
-            SetWindowLongPtrW(m_module->hwnd(), GWL_STYLE, WS_VISIBLE);
+            // OR the visibility bit in rather than replacing the style: the window is
+            // about to become a sibling of the shell's windows, and dropping the
+            // clip/popup bits GLFW set causes flicker and partial repaints.
+            animura::win32::AddWindowStyle(m_module->hwnd(), WS_VISIBLE);
+            ShowWindow(m_module->hwnd(), SW_SHOW);
             bool ok = m_wallpaperHost->Attach(m_module->hwnd());
             m_attached = ok;
             emit attachedChanged();
@@ -252,9 +257,11 @@ void WallpaperController::stopWallpaper() {
 
     // 1. Detach and Stop the module instance
     if (m_module) {
-        // Try to hide it immediately if it's still alive
+        // Try to hide it immediately if it's still alive.
+        // (Replacing GWL_STYLE with ~WS_VISIBLE would set every style bit except
+        // visibility; hiding is all that is wanted here.)
         if (IsWindow(m_module->hwnd())) {
-            SetWindowLongPtrW(m_module->hwnd(), GWL_STYLE, ~WS_VISIBLE);
+            ShowWindow(m_module->hwnd(), SW_HIDE);
             if (m_wallpaperHost) {
                 m_wallpaperHost->Detach();
             }
@@ -286,7 +293,9 @@ void WallpaperController::stopWallpaper() {
 }
 
 void WallpaperController::restoreWallpaper() {
-    m_wallpaperBridge->SetWallpaper(m_originalWallpaper);
+    if (!m_originalWallpaper.empty()) {
+        m_wallpaperBridge->SetWallpaper(m_originalWallpaper);
+    }
 }
 
 // ── Settings I/O ──
