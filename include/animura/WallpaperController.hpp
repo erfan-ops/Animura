@@ -26,11 +26,12 @@ namespace animura::desktop {
  * - Desktop wallpaper save/restore.
  * - Settings file I/O and validation.
  *
- * All Q_INVOKABLE methods are called from the React frontend through the
- * NativeBridge COM object, which marshals calls to the Qt main thread.
- * WallpaperController itself lives on the Qt main thread; it spawns a
- * worker thread for module execution because many rendering libraries
- * require thread affinity.
+ * The public API is called from the React frontend through the NativeBridge
+ * COM object, which marshals calls to the Qt main thread. NativeBridge
+ * dispatches these methods directly from C++ by DISPID; no Qt meta-object
+ * method lookup is involved. WallpaperController itself lives on the Qt main
+ * thread; it spawns a worker thread for module execution because many
+ * rendering libraries require thread affinity.
  *
  * ## Threading Model
  * - **Main thread**: All public methods, `stop()`, `hwnd()`.
@@ -72,7 +73,7 @@ public:
      *
      * @return QVariantList of QVariantMap objects, one per module.
      */
-    Q_INVOKABLE QVariantList getModulesList() const;
+    QVariantList getModulesList() const;
 
     /**
      * @brief Returns the index of the currently running module, or -1 if
@@ -80,7 +81,7 @@ public:
      *
      * @return int Module index (0-based) if running, -1 otherwise.
      */
-    Q_INVOKABLE int getRunningModuleId() const;
+    int getRunningModuleId() const;
 
     /**
      * @brief Starts a wallpaper module by its index in the catalog.
@@ -98,7 +99,7 @@ public:
      *
      * @param moduleIndex Zero-based index into the module catalog.
      */
-    Q_INVOKABLE void startWallpaper(int moduleIndex);
+    void startWallpaper(int moduleIndex);
 
     /**
      * @brief Stops the currently running wallpaper module and restores the
@@ -121,7 +122,7 @@ public:
      * @warning If called from the worker thread itself, the worker is
      *          detached instead of joined to avoid self-join deadlock.
      */
-    Q_INVOKABLE void stopWallpaper();
+    void stopWallpaper();
 
     /**
      * @brief Loads the settings schema and current values for the
@@ -136,7 +137,7 @@ public:
      * @return QJsonObject with keys `"schema"` and `"settings"`, or an
      *         empty object if the index is invalid.
      */
-    Q_INVOKABLE QJsonObject loadSettingsUI(int moduleIndex);
+    QJsonObject loadSettingsUI(int moduleIndex);
 
     /**
      * @brief Writes the provided settings JSON to the module's
@@ -152,7 +153,7 @@ public:
      * @param moduleIndex Index of the module whose settings to update.
      * @param settings    New settings values as a QJsonObject.
      */
-    Q_INVOKABLE void applySettings(int moduleIndex, QJsonObject settings);
+    void applySettings(int moduleIndex, QJsonObject settings);
 
     /**
      * @brief Installs a wallpaper module from a ZIP package at the given path.
@@ -175,7 +176,7 @@ public:
      * @param zipPath Full path to the `.zip` package.
      * @return Empty string on success, or a human-readable error message.
      */
-    Q_INVOKABLE QString installModuleFromPath(const QString& zipPath);
+    QString installModuleFromPath(const QString& zipPath);
 
     /**
      * @brief Detaches the running module window from the desktop WorkerW
@@ -188,7 +189,7 @@ public:
      *
      * Emits `attachedChanged()` on success.
      */
-    Q_INVOKABLE void detachWallpaper();
+    void detachWallpaper();
 
     /**
      * @brief Attaches the currently detached module window back to the
@@ -200,7 +201,7 @@ public:
      *
      * Emits `attachedChanged()` on success.
      */
-    Q_INVOKABLE void attachWallpaper();
+    void attachWallpaper();
 
     /**
      * @brief Returns whether the running module window is currently
@@ -210,7 +211,7 @@ public:
      *         to the desktop; false otherwise (including when no module
      *         is running).
      */
-    Q_INVOKABLE bool getIsAttached() const;
+    bool getIsAttached() const;
 
     /**
      * @brief Returns whether the application should restore the last
@@ -221,7 +222,7 @@ public:
      *
      * @return true if auto-restore is enabled.
      */
-    Q_INVOKABLE bool getRestoreLastWallpaper() const;
+    bool getRestoreLastWallpaper() const;
 
     /**
      * @brief Enables or disables automatic wallpaper restore on startup.
@@ -230,7 +231,7 @@ public:
      *
      * @param enable true to enable auto-restore, false to disable.
      */
-    Q_INVOKABLE void setRestoreLastWallpaper(bool enable);
+    void setRestoreLastWallpaper(bool enable);
 
     /**
      * @brief Looks up a module's catalog index by its module ID string.

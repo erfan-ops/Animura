@@ -51,9 +51,13 @@ public:
      * screen, and starts the asynchronous WebView2 initialization.
      *
      * @param controller The WallpaperController exposed to JS via NativeBridge.
+     * @param startHidden If true, keep the window hidden initially so the app
+     *                    starts in the system tray (used with `--startup`).
      * @param parent     Qt parent object (default nullptr).
      */
-    explicit WebView2Host(WallpaperController* controller, QObject* parent = nullptr);
+    explicit WebView2Host(WallpaperController* controller,
+                          bool startHidden = false,
+                          QObject* parent = nullptr);
 
     /**
      * @brief Destroys the WebView2 host.
@@ -104,6 +108,26 @@ private:
     void initWebView2();
 
     /**
+     * @brief Synchronizes the WebView2 controller visibility with the window.
+     *
+     * WebView2 must be told when its parent window becomes visible or hidden.
+     * This is especially important when the app starts hidden in the tray:
+     * the controller is created while the parent HWND is hidden, so it must
+     * be marked invisible and then made visible again when the tray opens it.
+     */
+    void syncWebViewVisibility();
+
+    /**
+     * @brief Applies the desired visibility state to the WebView2 controller.
+     *
+     * When becoming visible, also refreshes the controller bounds and notifies
+     * WebView2 that the host window geometry changed.
+     *
+     * @param visible true to show and re-render the WebView2, false to hide it.
+     */
+    void setWebViewVisible(bool visible);
+
+    /**
      * @brief Navigates the WebView2 to the React application.
      *
      * In dev mode (`kDevMode = true`): navigates to `http://localhost:5173`.
@@ -117,6 +141,9 @@ private:
 
     /** The top-level Qt window containing the WebView2 control. */
     QWidget* m_window{ nullptr };
+
+    /** Whether to keep the window hidden until the user opens it from the tray. */
+    bool m_startHidden{ false };
 
     /** The WallpaperController exposed to JS via NativeBridge. Non-owning. */
     WallpaperController* m_controller{ nullptr };

@@ -25,6 +25,9 @@
  * The app lives in the system tray — closing the window hides it rather
  * than quitting. "Quit" from the tray menu triggers
  * QCoreApplication::quit(), which fires aboutToQuit → stopWallpaper.
+ *
+ * When launched with `--startup` (for example by a Windows startup shortcut),
+ * the main window stays hidden and the app starts minimized to the system tray.
  */
 
 #include <QApplication>
@@ -46,6 +49,7 @@
 #include <Paths.hpp>
 #include <AppSettings.hpp>
 #include <Logger.hpp>
+#include <StartupManager.hpp>
 
 namespace {
 
@@ -146,6 +150,17 @@ int main(int argc, char* argv[]) {
         LOG_INFO("Animura starting");
         QApplication app(argc, argv);
 
+        if (!StartupManager::isEnabled()) {
+            if(!StartupManager::enable())
+                LOG_WARNING("Could not enable startup");
+        }
+
+        const bool startedFromStartup =
+            app.arguments().contains(QStringLiteral("--startup"));
+        if (startedFromStartup) {
+            LOG_INFO("Started from Windows startup; window will remain hidden in the system tray");
+        }
+
         // ── Single-instance enforcement ──
         const QString lockPath = QDir::temp().absoluteFilePath(QStringLiteral("Animura.lock"));
         QLockFile instanceLock(lockPath);
@@ -164,7 +179,7 @@ int main(int argc, char* argv[]) {
         AppSettings::instance().initialize();
 
         // Create WebView2 host window (replaces QQmlApplicationEngine)
-        WebView2Host webViewHost(&wallpaperController);
+        WebView2Host webViewHost(&wallpaperController, startedFromStartup);
         QWidget* mainWindow = webViewHost.widget();
 
         // Bridge: forward WallpaperController signals to React via WebView2.

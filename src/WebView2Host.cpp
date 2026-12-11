@@ -30,6 +30,7 @@
 #include <QScreen>
 #include <QResizeEvent>
 #include <QCloseEvent>
+#include <QShowEvent>
 
 #include <Logger.hpp>
 
@@ -116,6 +117,8 @@ VARIANT makeDispatchVariant(IDispatch* pDisp) {
  *
  * - `resizeEvent`: Forwards size changes to the WebView2 controller so the
  *   web content fills the window.
+ * - `showEvent`: Re-enables WebView2 rendering after the window is restored
+ *   from the system tray.
  * - `closeEvent`: Hides the window instead of closing it. Closing would
  *   destroy the underlying HWND, detaching WebView2's compositor from its
  *   render target and causing invisible content on restore. The app is
@@ -126,10 +129,18 @@ public:
     /** Callback invoked on resize with the new width and height. */
     std::function<void(int, int)> onResize;
 
+    /** Callback invoked after the window becomes visible. */
+    std::function<void()> onShow;
+
 protected:
     void resizeEvent(QResizeEvent* event) override {
         QWidget::resizeEvent(event);
         if (onResize) onResize(event->size().width(), event->size().height());
+    }
+
+    void showEvent(QShowEvent* event) override {
+        QWidget::showEvent(event);
+        if (onShow) onShow();
     }
 
     void closeEvent(QCloseEvent* event) override {
@@ -143,8 +154,9 @@ protected:
 
 // ── Constructor ──
 
-WebView2Host::WebView2Host(WallpaperController* controller, QObject* parent)
-    : QObject(parent), m_controller(controller)
+WebView2Host::WebView2Host(WallpaperController* controller, bool startHidden,
+                           QObject* parent)
+    : QObject(parent), m_startHidden(startHidden), m_controller(controller)
 {
     auto* w = new WebView2Widget();
     w->setWindowTitle("Animura");
@@ -168,6 +180,10 @@ WebView2Host::WebView2Host(WallpaperController* controller, QObject* parent)
             RECT bounds = {0, 0, width, height};
             m_webViewController->put_Bounds(bounds);
         }
+    };
+
+    w->onShow = [this]() {
+        setWebViewVisible(true);
     };
 
     QObject::connect(w, &QWidget::destroyed, this, [this]() {
@@ -207,11 +223,32 @@ void WebView2Host::postMessageToJs(const QString& json) {
     m_webView->PostWebMessageAsJson(wstr.c_str());
 }
 
+void WebView2Host::syncWebViewVisibility() {
+    if (!m_window) return;
+
+    setWebViewVisible(m_window->isVisible() && !m_window->isMinimized());
+}
+
+void WebView2Host::setWebViewVisible(bool visible) {
+    if (!m_webViewController) return;
+
+    m_webViewController->put_IsVisible(visible ? TRUE : FALSE);
+
+    if (visible && m_window) {
+        RECT bounds;
+        GetClientRect(reinterpret_cast<HWND>(m_window->winId()), &bounds);
+        m_webViewController->put_Bounds(bounds);
+        m_webViewController->NotifyParentWindowPositionChanged();
+    }
+}
+
 // ── WebView2 Init ──
 
 void WebView2Host::initWebView2() {
     HWND hwnd = reinterpret_cast<HWND>(m_window->winId());
-    m_window->show();
+    if (!m_startHidden) {
+        m_window->show();
+    }
 
     /**
      * Asynchronously creates the WebView2 environment.
@@ -328,6 +365,7 @@ void WebView2Host::initWebView2() {
                         RECT bounds;
                         GetClientRect(hwnd, &bounds);
                         m_webViewController->put_Bounds(bounds);
+                        syncWebViewVisibility();
 
                         return S_OK;
                     }

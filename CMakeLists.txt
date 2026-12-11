@@ -70,6 +70,7 @@ set(ANIMURA_SOURCES
     src/WallpaperHost.cpp
     src/Win32Utils.cpp
     src/DesktopWallpaper.cpp
+    src/StartupManager.cpp
 )
 
 # ── MOC headers (Qt meta-object compiler — Q_OBJECT classes) ──

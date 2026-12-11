@@ -53,7 +53,7 @@ The central orchestrator. Lives on the Qt main thread. Methods are called from R
 | `m_currentModuleId` | `int` | Index of currently loaded module |
 | `m_originalWallpaper` | `std::wstring` | Saved wallpaper path for restore |
 
-### Public API (Q_INVOKABLE — called via NativeBridge)
+### Public API (called via NativeBridge)
 
 #### `getModulesList() → QVariantList`
 Returns list of `{name, version, previewPath, id}` for each discovered module. `previewPath` is a virtual-host URL (`https://animura.modules/<name>/<file>`) resolved by WebView2 to the modules folder.

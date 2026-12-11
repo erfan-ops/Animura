@@ -28,6 +28,8 @@
 #include <DesktopHostResolver.hpp>
 #include <WallpaperHost.hpp>
 #include <Win32Utils.hpp>
+#include <StartupManager.hpp> 
+#include <Logger.hpp>
 
 #include <filesystem>
 
@@ -39,10 +41,30 @@
 
 using json = nlohmann::json;
 
+static std::filesystem::path getExecutableDirectory() {
+    std::vector<wchar_t> buffer(1024);
+
+    while (true) {
+        const DWORD length = GetModuleFileName(
+            nullptr,
+            buffer.data(),
+            static_cast<DWORD>(buffer.size())
+        );
+
+        if (length == 0)
+            throw std::runtime_error("Could not determine executable path!");
+
+        if (length < buffer.size())
+            return std::filesystem::path(buffer.data()).parent_path();
+
+        buffer.resize(buffer.size() * 2);
+    }
+}
+
 // ── Constructor / Destructor ──
 
 WallpaperController::WallpaperController(QObject* parent)
-    : QObject(parent), m_catalog("modules")
+    : QObject(parent), m_catalog(getExecutableDirectory() / "modules")
 {
     m_wallpaperBridge = std::make_unique<animura::desktop::SystemWallpaperBridge>();
 }
@@ -52,7 +74,7 @@ WallpaperController::~WallpaperController() {
     m_wallpaperBridge.reset();
 }
 
-// ── Public API (Q_INVOKABLE) ──
+// ── Public API ──
 
 int WallpaperController::getRunningModuleId() const {
     return m_running ? m_currentModuleId : -1;

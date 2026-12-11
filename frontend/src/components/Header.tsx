@@ -168,7 +168,7 @@ export const Header: React.FC<HeaderProps> = ({
           whiteSpace: 'nowrap',
         }}
       >
-        {restoreLast ? 'Restore on startup' : 'Restore on startup'}
+        Restore on startup
       </button>
 
       <div style={styles.spacer} />
