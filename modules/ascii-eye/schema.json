@@ -1,0 +1,91 @@
+{
+  "fps": {
+    "type": "float",
+    "min": 1,
+    "max": 240,
+    "step": 1
+  },
+  "vsync": {
+    "type": "bool"
+  },
+  "ascii": {
+    "enabled": {
+      "type": "bool"
+    },
+    "matching-mode": {
+      "type": "select",
+      "options": [
+        "squared-error",
+        "correlation",
+        "weighted-error",
+        "brightness"
+      ]
+    },
+    "matching-resolution": {
+      "type": "int",
+      "min": 2,
+      "max": 16,
+      "step": 2
+    },
+    "cell-width": {
+      "type": "int",
+      "min": 4,
+      "max": 48,
+      "step": 2
+    },
+    "cell-height": {
+      "type": "int",
+      "min": 6,
+      "max": 72,
+      "step": 3
+    },
+    "contrast": {
+      "type": "float",
+      "min": 0.2,
+      "max": 3.0,
+      "step": 0.1
+    },
+    "brightness": {
+      "type": "float",
+      "min": -0.5,
+      "max": 0.5,
+      "step": 0.02
+    },
+    "color-intensity": {
+      "type": "float",
+      "min": 0,
+      "max": 2,
+      "step": 0.05
+    },
+    "glyph-threshold": {
+      "type": "float",
+      "min": 0,
+      "max": 0.95,
+      "step": 0.01
+    },
+    "glyph-gain": {
+      "type": "float",
+      "min": 0,
+      "max": 4,
+      "step": 0.05
+    },
+    "sample-count": {
+      "type": "int",
+      "min": 1,
+      "max": 16,
+      "step": 1
+    },
+    "background-color": {
+      "type": "color"
+    },
+    "character-ramp": {
+      "type": "select",
+      "options": [
+        "standard",
+        "classic",
+        "sparse",
+        "reverse-standard"
+      ]
+    }
+  }
+}

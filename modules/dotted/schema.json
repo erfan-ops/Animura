@@ -1,0 +1,78 @@
+{
+  "fps": {
+    "type": "float",
+    "min": 1,
+    "max": 240,
+    "step": 1
+  },
+
+  "vsync": {
+    "type": "bool"
+  },
+
+  "MSAA": {
+    "type": "select",
+    "options": [0, 2, 4, 8, 16]
+  },
+
+  "columns": {
+    "type": "float",
+    "min": 10,
+    "max": 150,
+    "step": 1
+  },
+
+  "base_radius": {
+    "type": "float",
+    "min": 0.1,
+    "max": 5.0,
+    "step": 0.1
+  },
+
+  "max_radius": {
+    "type": "float",
+    "min": 0.1,
+    "max": 15.0,
+    "step": 0.1
+  },
+
+  "mouse_radius": {
+    "type": "float",
+    "min": 10,
+    "max": 1000,
+    "step": 10
+  },
+
+  "min_opacity": {
+    "type": "float",
+    "min": 0.0,
+    "max": 1.0,
+    "step": 0.01
+  },
+
+  "max_opacity": {
+    "type": "float",
+    "min": 0.0,
+    "max": 1.0,
+    "step": 0.01
+  },
+
+  "bg_color": {
+    "type": "color"
+  },
+
+  "dot_color": {
+    "type": "color"
+  },
+
+  "noise_enabled": {
+    "type": "bool"
+  },
+
+  "noise_speed": {
+    "type": "float",
+    "min": 0.0,
+    "max": 5.0,
+    "step": 0.1
+  }
+}

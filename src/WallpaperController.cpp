@@ -547,6 +547,7 @@ QString WallpaperController::installModuleFromPath(const QString& zipPath) {
         modulesDir,
         finalMetaJson["id"].get<std::string>(),
         finalMetaJson["name"].get<std::string>(),
+        finalMetaJson.value("description", "N/A"),
         finalMetaJson["version"].get<std::string>(),
         finalMetaJson["entry"].get<std::string>(),
         finalMetaJson["schema"].get<std::string>(),
