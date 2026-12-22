@@ -1,0 +1,187 @@
+{
+  "fps": {
+    "type": "float",
+    "min": 1,
+    "max": 240,
+    "step": 1
+  },
+
+  "vsync": {
+    "type": "bool"
+  },
+
+  "simulation": {
+    "sim-resolution": {
+      "type": "select",
+      "options": [32, 64, 128, 256]
+    },
+
+    "dye-resolution": {
+      "type": "select",
+      "options": [128, 256, 512, 1024]
+    },
+
+    "density-dissipation": {
+      "type": "float",
+      "min": 0,
+      "max": 4.0,
+      "step": 0.01
+    },
+
+    "velocity-dissipation": {
+      "type": "float",
+      "min": 0,
+      "max": 4.0,
+      "step": 0.01
+    },
+
+    "pressure": {
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.01
+    },
+
+    "pressure-iterations": {
+      "type": "int",
+      "min": 1,
+      "max": 100,
+      "step": 1
+    },
+
+    "vorticity": {
+      "type": "float",
+      "min": 0,
+      "max": 50,
+      "step": 1
+    },
+
+    "shading": {
+      "type": "bool"
+    },
+
+    "colorful": {
+      "type": "bool"
+    },
+
+    "color-update-speed": {
+      "type": "float",
+      "min": 0,
+      "max": 60,
+      "step": 0.1
+    },
+
+    "paused": {
+      "type": "bool"
+    }
+  },
+
+  "interaction": {
+    "mouse-interaction": {
+      "type": "bool"
+    },
+
+    "splat-radius": {
+      "type": "float",
+      "min": 0.01,
+      "max": 1.0,
+      "step": 0.01
+    },
+
+    "splat-force": {
+      "type": "float",
+      "min": 0,
+      "max": 20000,
+      "step": 100
+    },
+
+    "auto-splats": {
+      "type": "bool"
+    },
+
+    "auto-splat-interval": {
+      "type": "float",
+      "min": 0.5,
+      "max": 60,
+      "step": 0.5
+    },
+
+    "auto-splat-count": {
+      "type": "int",
+      "min": 1,
+      "max": 20,
+      "step": 1
+    }
+  },
+
+  "bloom": {
+    "enabled": {
+      "type": "bool"
+    },
+
+    "intensity": {
+      "type": "float",
+      "min": 0.1,
+      "max": 2.0,
+      "step": 0.01
+    },
+
+    "threshold": {
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.01
+    },
+
+    "iterations": {
+      "type": "int",
+      "min": 1,
+      "max": 10,
+      "step": 1
+    },
+
+    "resolution": {
+      "type": "int",
+      "min": 32,
+      "max": 512,
+      "step": 16
+    },
+
+    "soft-knee": {
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.01
+    }
+  },
+
+  "sunrays": {
+    "enabled": {
+      "type": "bool"
+    },
+
+    "weight": {
+      "type": "float",
+      "min": 0.3,
+      "max": 1.0,
+      "step": 0.01
+    },
+
+    "resolution": {
+      "type": "int",
+      "min": 32,
+      "max": 512,
+      "step": 4
+    }
+  },
+
+  "background": {
+    "color": {
+      "type": "color"
+    },
+
+    "transparent": {
+      "type": "bool"
+    }
+  }
+}

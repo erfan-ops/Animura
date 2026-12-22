@@ -1,0 +1,10 @@
+{
+  "id": "fluid-flow",
+  "name": "Fluid Flow",
+  "description": "Real-time GPU fluid simulation with colorful splats, bloom and sunrays",
+  "version": "1.0",
+  "entry": "module.dll",
+  "schema": "schema.json",
+  "settings": "settings.json",
+  "preview": "preview.jpg"
+}
