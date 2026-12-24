@@ -38,6 +38,8 @@ set(ANIMURA_SOURCES
     src/NativeBridge.cpp
     src/WebView2Host.cpp
     src/ZipExtractor.cpp
+    src/FileAssociation.cpp
+    src/CommandLine.cpp
 )
 ```
 
@@ -62,12 +64,16 @@ The WebView2 SDK is provided via vcpkg. The toolchain file is set in `CMakePrese
 target_link_libraries(Animura PRIVATE
     Qt6::Core Qt6::Gui Qt6::Network Qt6::Widgets
     Ole32
+    Advapi32
+    Shell32
     unofficial::webview2::webview2
     MINIZIP::minizip-ng
 )
 ```
 - `Qt6::Core, Gui, Network, Widgets` — application shell, tray, single-instance
 - `Ole32` — COM for desktop wallpaper operations
+- `Advapi32` — registry access for `.animod` file association registration
+- `Shell32` — `SHChangeNotify` shell association refresh
 - `unofficial::webview2::webview2` — Edge WebView2 for hosting the React UI
 - `MINIZIP::minizip-ng` — ZIP reading and extraction (module installation)
 
@@ -95,6 +101,25 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/frontend/dist")
             "${CMAKE_SOURCE_DIR}/frontend/dist"
             "$<TARGET_FILE_DIR:${CMAKE_PROJECT_NAME}>/frontend/dist"
 ```
+
+### Tests and Installer
+```cmake
+include(CTest)
+
+if(BUILD_TESTING AND WIN32)
+    add_executable(AnimuraUnitTests
+        tests/AnimuraUnitTests.cpp
+        src/CommandLine.cpp
+        src/FileAssociation.cpp
+    )
+    # Links Qt6::Core, Advapi32, Shell32
+    add_test(NAME AnimuraUnitTests COMMAND AnimuraUnitTests)
+endif()
+```
+
+- `ctest --test-dir build -C Release --output-on-failure` — unit tests for argument/quoting/IPC/association helpers.
+- `tests/run-animod-tests.ps1` — end-to-end integration tests (registration, IPC forwarding, invalid/missing packages, legacy ZIP install). Snapshots and restores the test registry entries.
+- `installer/Animura.iss` — per-user Inno Setup installer. Runs `Animura.exe --register-file-association` during install and `--unregister-file-association` during uninstall.
 
 ---
 

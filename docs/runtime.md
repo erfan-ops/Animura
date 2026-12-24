@@ -8,10 +8,15 @@
    │   └─ DLL search security: restricts to system dirs only
    │
    ├─ QApplication app(argc, argv)
+   ├─ Parse args (`--startup`, `--register-file-association`,
+   │   `--unregister-file-association`, optional `.animod`/`.zip` path)
+   ├─ Installer modes: register/unregister and exit without creating UI
    │
    ├─ QLockFile("Animura.lock")
-   │   ├─ If locked → notify existing instance → exit
+   │   ├─ If locked → forward show/open-package request via QLocalSocket → exit
    │   └─ If unlocked → continue
+   │
+   ├─ Ensure per-user `.animod` association + Open With registration
    │
    ├─ WallpaperController wallpaperController
    │   └─ ModuleCatalog("modules") → scans ./modules/ directory
@@ -32,10 +37,12 @@
    │   │                      Navigate("https://animura.app/index.html")
    │   └─ QWidget* mainWindow = webViewHost.widget()
    │
-   ├─ QObject::connect: runningModuleChanged → PostWebMessageAsJson
-   ├─ QLocalServer → listens for "show" from other instances
+   ├─ QObject::connect: runningModuleChanged / modulesChanged / attachedChanged
+   ├─ QLocalServer → receives newline-delimited JSON show/open-package frames
    ├─ connect(aboutToQuit → stopWallpaper)
    ├─ setupTrayIcon()
+   ├─ If a package path was supplied, validate + install it now
+   │   └─ Result message is queued until React sends the `uiReady` handshake
    │
    └─ app.exec() → Qt event loop
 ```
@@ -137,17 +144,18 @@ The worker thread owns module destruction. After `run()` returns, the lambda cal
 
 ---
 
-## Runtime Module Installation
+## Module Package Installation
 
-Modules can be installed at runtime from ZIP packages without restarting Animura.
+Modules can be installed at runtime from `.animod` or `.zip` packages without
+restarting Animura. Both are ZIP archives and use the exact same pipeline.
 
 ```
 User clicks "Add Module" in the React frontend
   → NativeBridge.InstallModule()                    [COM call → Qt main thread]
-  → QFileDialog opens, filtered to *.zip
-  → User selects a ZIP file
+  → QFileDialog opens, filtered to *.animod / *.zip
+  → User selects a package
 
-WallpaperController::installModuleFromPath(zipPath):
+WallpaperController::installModuleFromPath(packagePath):
 
   1. ZipExtractor::HasEntry(zip, "module.json")       [verify at ZIP root]
   2. ZipExtractor::ReadFile(zip, "module.json")       [read directly into memory]
@@ -171,6 +179,61 @@ React updates:
 - **In-memory validation** — `module.json` is read directly from the ZIP archive before any files touch disk.
 - **Path-traversal protection** — entries containing `..` or absolute paths are rejected.
 - **Clean failure** — partially extracted directories are removed on error.
+
+### Opening `.animod` Files From Windows
+
+When Windows launches `Animura.exe "<path>.animod"` (Open With, default file
+association, or a direct command line):
+
+1. `CommandLine::parseArguments()` extracts the package path from argv,
+   ignoring flags and handling spaces/quotes safely.
+2. If another instance holds `Animura.lock`, the new process sends a
+   newline-delimited JSON `{"action":"open","path":"..."}` frame over the
+   existing `AnimuraInstance` `QLocalSocket` channel and exits. Legacy plain
+   `show` frames remain supported.
+3. The running (or newly started) instance validates that the path exists, is a
+   file, and is readable, then calls `WallpaperController::installModuleFromPath()`
+   — the same validation/extraction code used by the file dialog.
+4. The window is shown, catalog changes are pushed as `modulesChanged`, and a
+   `moduleInstallResult` message (`success`, `message`) is posted. Messages
+   emitted before the React app is ready are queued by `WebView2Host` and
+   flushed after the frontend sends `uiReady`, so success/error toasts are not
+   lost when the app starts from a file association.
+
+### File Association Registration
+
+Registration is per-user under `HKCU`, so it needs no elevation and never
+writes the protected `FileExts\.animod\UserChoice` key:
+
+- `HKCU\Software\Classes\.animod`: default ProgID `Animura.ModulePackage`,
+  `Content Type`, and `OpenWithProgids\Animura.ModulePackage`.
+- `HKCU\Software\Classes\Animura.ModulePackage`: description, `DefaultIcon`
+  (`"<Animura.exe>",-102`), and `shell\open\command` (`"<Animura.exe>" "%1"`).
+- `HKCU\Software\Classes\Applications\Animura.exe`: `FriendlyAppName`,
+  `SupportedTypes\.animod`, `DefaultIcon`, and `shell\open\command`.
+- `HKCU\Software\Animura\Capabilities` + `HKCU\Software\RegisteredApplications`:
+  exposes Animura in Default Apps / Open With.
+
+The app ensures registration on normal launch for portable installs.
+Installers/uninstallers can use:
+
+- `Animura.exe --register-file-association`
+- `Animura.exe --unregister-file-association`
+
+`unregisterAssociation()` deletes values only when they still match what
+Animura wrote, leaves third-party defaults/custom values/modified commands in
+place, and removes only keys that become empty. `installer/Animura.iss` calls
+the register flag during install and the unregister flag during uninstall.
+
+### Windows Limitations
+- Windows 10/11 protects `UserChoice`; Animura cannot and does not set itself
+  as the default by writing that key. Users select Animura through **Open With**
+  or **Settings → Default apps**. If another app already owns the legacy
+  `.animod` association, Animura preserves it while still appearing in Open With.
+- Registration is per-user (`HKCU`); other Windows accounts register on their
+  own first launch/install.
+- Explorer may cache file icons/associations until the shell notification runs
+  or Explorer refreshes.
 
 ---
 

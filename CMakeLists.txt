@@ -71,6 +71,8 @@ set(ANIMURA_SOURCES
     src/Win32Utils.cpp
     src/DesktopWallpaper.cpp
     src/StartupManager.cpp
+    src/FileAssociation.cpp
+    src/CommandLine.cpp
 )
 
 # ── MOC headers (Qt meta-object compiler — Q_OBJECT classes) ──
@@ -106,6 +108,8 @@ target_link_libraries(Animura PRIVATE
     Qt6::Network
     Qt6::Widgets
     Ole32
+    Advapi32
+    Shell32
     MINIZIP::minizip-ng
 )
 
@@ -175,4 +179,28 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/frontend/dist")
             "$<TARGET_FILE_DIR:${CMAKE_PROJECT_NAME}>/frontend/dist"
         COMMENT "Copying React frontend to build output"
     )
+endif()
+
+# ── Unit tests (optional, enabled by default through CTest) ──
+include(CTest)
+
+if(BUILD_TESTING AND WIN32)
+    add_executable(AnimuraUnitTests
+        tests/AnimuraUnitTests.cpp
+        src/CommandLine.cpp
+        src/FileAssociation.cpp
+    )
+
+    target_include_directories(AnimuraUnitTests PRIVATE
+        "${CMAKE_SOURCE_DIR}/include"
+        "${CMAKE_SOURCE_DIR}/include/animura"
+    )
+
+    target_link_libraries(AnimuraUnitTests PRIVATE
+        Qt6::Core
+        Advapi32
+        Shell32
+    )
+
+    add_test(NAME AnimuraUnitTests COMMAND AnimuraUnitTests)
 endif()

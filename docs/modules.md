@@ -192,12 +192,14 @@ User-facing settings values that conform to `schema.json`. Written by the host w
 
 ## Module Distribution & Installation
 
-Modules are distributed as **ZIP packages** and can be installed at runtime without restarting Animura.
+Modules are distributed as **`.animod` packages** — ZIP archives with a custom
+extension — and can be installed at runtime without restarting Animura.
+Existing `.zip` packages remain supported by the same implementation.
 
 ### Package Format
 
 ```text
-MyModule.zip
+MyModule.animod       # ZIP archive; MyModule.zip is also accepted
 
 ├── module.json
 ├── module.dll
@@ -215,8 +217,8 @@ MyModule.zip
 
 ```
 User clicks "Add Module"
-  → Native file dialog (filter: *.zip)
-  → User selects ZIP
+  → Native file dialog (filter: *.animod / *.zip)
+  → User selects a package (or opens an .animod file from Explorer)
 
 Validate:
   ├─ ZIP is readable
@@ -235,7 +237,10 @@ Update:
   └─ Frontend module grid refreshes automatically
 ```
 
-Installation happens entirely at runtime — **no restart required**.
+Installation happens entirely at runtime — **no restart required**. Opening an
+`.animod` file from Explorer follows the same validation/extraction path; if
+Animura is already running, the package path is forwarded to that instance over
+the single-instance IPC channel.
 
 ### Resulting Directory Structure
 

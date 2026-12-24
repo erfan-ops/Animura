@@ -3,6 +3,7 @@
 // Used by Animura.rc
 //
 #define IDI_ICON1                       101
+#define IDI_MODULE_PACKAGE              102
 
 // Next default values for new objects
 // 

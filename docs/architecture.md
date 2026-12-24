@@ -186,7 +186,7 @@ User clicks "Stop"
 
 User clicks "Add Module"
   → NativeBridge.InstallModule()              [COM → Qt main thread]
-  → QFileDialog (filter: *.zip)
+  → QFileDialog (filter: *.animod / *.zip)
   → WallpaperController::installModuleFromPath(path)
     → ZipExtractor::HasEntry(zip, "module.json")    [verify root-level]
     → ZipExtractor::ReadFile(zip, "module.json")    [in-memory parse]
@@ -195,6 +195,12 @@ User clicks "Add Module"
     → ModuleCatalog::addModule(info)
     → emit modulesChanged()                   [→ PostWebMessageAsJson]
   → React: refreshModules() + toast notification
+
+Windows opens an .animod file (Open With / default association)
+  → Animura.exe "<package path>"
+  → If locked: send JSON {"action":"open","path":"..."} over QLocalSocket → exit
+  → Otherwise validate path + WallpaperController::installModuleFromPath(path)
+  → emit modulesChanged() + moduleInstallResult (queued until React uiReady)
 ```
 
 ## Threading Model

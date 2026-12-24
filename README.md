@@ -16,6 +16,7 @@ Unlike traditional wallpaper changers, Animura modules can animate, react to mou
 - **Automatic wallpaper restore** — optionally restores the last running wallpaper on startup
 - **System tray support** — minimize to tray, restore, or quit
 - **Single-instance** — second launch notifies the running instance
+- **`.animod` file association** — open module packages directly from Explorer, including forwarding to an already-running instance
 
 ---
 
@@ -111,6 +112,9 @@ cmake --build build --config Release
 - **Host:** C++20, Qt 6 (Widgets), WebView2, static CRT (`/MT`)
 - **Modules:** Compiled as DLLs, loaded at runtime by the host
 - Both host and modules use static CRT to prevent heap corruption across the DLL boundary
+- **Packages:** `.animod` files are ZIP archives with a dedicated extension; `.zip` packages remain supported
+- **Tests:** `ctest --test-dir build -C Release --output-on-failure` and `tests/run-animod-tests.ps1`
+- **Installer:** `installer/Animura.iss` (Inno Setup, per-user) registers/unregisters `.animod` during install/uninstall
 
 ---
 

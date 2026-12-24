@@ -3,7 +3,10 @@
 #include <QObject>
 #include <QWidget>
 #include <QString>
+
+#include <deque>
 #include <memory>
+#include <mutex>
 
 struct ICoreWebView2Controller;
 struct ICoreWebView2;
@@ -139,6 +142,15 @@ private:
      */
     void navigateToApp();
 
+    /**
+     * @brief Marks the React UI as ready and flushes queued C++→JS messages.
+     *
+     * Messages emitted before the frontend installs its message listeners
+     * (for example, a module install triggered by an `.animod` command-line
+     * argument) are queued by postMessageToJs() and delivered here.
+     */
+    void flushPendingMessages();
+
     /** The top-level Qt window containing the WebView2 control. */
     QWidget* m_window{ nullptr };
 
@@ -164,6 +176,15 @@ private:
 
     /** Set to true when the first navigation completes successfully. */
     bool m_initialized{ false };
+
+    /** Serializes access to the pending C++→JS message queue. */
+    std::mutex m_messageMutex;
+
+    /** True after the React app sends the `uiReady` handshake. */
+    bool m_uiReady{ false };
+
+    /** C++→JS messages waiting for the React listener to become ready. */
+    std::deque<QString> m_pendingMessages;
 
     /**
      * Event registration tokens for WebView2 events.

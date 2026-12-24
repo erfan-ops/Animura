@@ -80,12 +80,12 @@ declare global {
         /** Subscribe to C++ → JS web messages (e.g., runningModuleChanged). */
         addEventListener(
           event: 'message',
-          handler: (e: MessageEvent<string>) => void
+          handler: (e: MessageEvent<unknown>) => void
         ): void;
         /** Unsubscribe from C++ → JS web messages. */
         removeEventListener(
           event: 'message',
-          handler: (e: MessageEvent<string>) => void
+          handler: (e: MessageEvent<unknown>) => void
         ): void;
         /** Send a message to C++ via the web message channel. */
         postMessage(message: string): void;
@@ -118,8 +118,8 @@ export interface NativeBridge {
   /** Opens a native file dialog and returns the selected file's full path. */
   PickFile(filter?: string): Promise<string>;
   /**
-   * Opens a native file dialog for *.zip files, validates the package,
-   * extracts it to modules/<id>/, and refreshes the module catalog.
+   * Opens a native file dialog for *.animod / *.zip packages, validates the
+   * package, extracts it to modules/<id>/, and refreshes the module catalog.
    * Returns "OK" on success, or "ERROR:<message>" on failure.
    */
   InstallModule(): Promise<string>;
@@ -146,8 +146,12 @@ export interface NativeBridge {
 
 /** Shape of a C++ → JS web message. */
 export interface BackendMessage {
-  type: 'runningModuleChanged' | 'modulesChanged' | 'attachedChanged';
+  type: 'runningModuleChanged' | 'modulesChanged' | 'attachedChanged' | 'moduleInstallResult';
   moduleId?: number;
   /** Whether the running module's window is attached to the desktop. */
   attached?: boolean;
+  /** Whether a command-line / file-association package install succeeded. */
+  success?: boolean;
+  /** User-facing result message for a package install. */
+  message?: string;
 }

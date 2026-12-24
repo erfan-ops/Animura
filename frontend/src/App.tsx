@@ -72,7 +72,7 @@ const App: React.FC = () => {
     await refreshAttached();
   }, [toggle, refreshAttached]);
 
-  /** Opens the module installer (native file dialog → ZIP validation → catalog refresh). */
+  /** Opens the module installer (native file dialog → package validation → catalog refresh). */
   const handleInstallModule = React.useCallback(async () => {
     const result = await bridge.installModule();
     if (!result) {
@@ -87,6 +87,26 @@ const App: React.FC = () => {
       const msg = result.startsWith('ERROR:') ? result.slice(6) : result;
       show(msg, 'error');
     }
+  }, [refreshModules, show]);
+
+  /**
+   * Registers for package-install results pushed by C++ (e.g. when Windows
+   * opens an `.animod` file while Animura is already running) and tells the
+   * WebView2 host that listeners are ready to receive queued startup messages.
+   */
+  React.useEffect(() => {
+    const unsubscribe = bridge.onBackendMessage((msg) => {
+      if (msg.type !== 'moduleInstallResult') return;
+      if (msg.success) {
+        refreshModules();
+      }
+      const message = msg.message
+        ?? (msg.success ? 'Module installed successfully' : 'Module installation failed');
+      show(message, msg.success ? 'success' : 'error');
+    });
+
+    bridge.notifyUiReady();
+    return unsubscribe;
   }, [refreshModules, show]);
 
   /** Stops the wallpaper from the header button. */

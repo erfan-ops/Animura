@@ -27,7 +27,7 @@ class QWidget;
  * | 5      | `LoadSettingsUI(idx)`| `loadSettingsUI(int)`      |
  * | 6      | `ApplySettings(i, j)`| `applySettings(int, json)` |
  * | 7      | `PickFile(filter?)`   | Opens native file dialog, returns path |
- * | 8      | `InstallModule`      | `installModule()`                      |
+ * | 8      | `InstallModule`      | `installModule()` (`.animod` / `.zip`) |
  * | 9      | `DetachWallpaper`    | `detachWallpaper()`                    |
  * | 10     | `AttachWallpaper`    | `attachWallpaper()`                    |
  * | 11     | `GetIsAttached`      | `getIsAttached()`                      |

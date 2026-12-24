@@ -15,6 +15,8 @@ Animura/                              # Repository root
 │   ├── WallpaperController.cpp       # Module lifecycle + runtime installation
 │   ├── WebView2Host.cpp              # WebView2 control in QWidget, navigation
 │   ├── NativeBridge.cpp              # COM IDispatch — JS ↔ C++ bridge
+│   ├── FileAssociation.cpp           # Per-user .animod registry registration
+│   ├── CommandLine.cpp               # Argument parsing + single-instance IPC framing
 │   ├── ModuleCatalog.cpp             # Module discovery + runtime additions
 │   ├── ModuleLibrary.cpp             # DLL loading wrapper
 │   ├── ZipExtractor.cpp              # ZIP inspection & extraction (minizip-ng)
@@ -27,6 +29,8 @@ Animura/                              # Repository root
 │   │   ├── WallpaperController.hpp   # Controller (Q_OBJECT)
 │   │   ├── WebView2Host.hpp          # WebView2 host (Q_OBJECT)
 │   │   ├── NativeBridge.hpp          # COM IDispatch bridge
+│   │   ├── FileAssociation.hpp       # .animod ProgID/Open With registration API
+│   │   ├── CommandLine.hpp           # CLI parsing + JSON IPC encode/decode
 │   │   ├── ModuleCatalog.hpp         # Module discovery result
 │   │   ├── ModuleInfo.hpp            # Per-module metadata struct (includes id)
 │   │   ├── ModuleLibrary.hpp         # DLL loader + CreateModuleFn typedef
@@ -81,9 +85,18 @@ Animura/                              # Repository root
 │   └── video/
 │
 ├── resources/                        # Application resources
-│   ├── resources.qrc                 # Qt Resource Collection (icon only)
-│   ├── Animura.rc                    # Windows resource (app icon)
-│   └── icon.ico                      # Application icon
+│   ├── resources.qrc                 # Qt Resource Collection (icons)
+│   ├── Animura.rc                    # Windows resource (app + package icons)
+│   ├── icon.ico                      # Application icon
+│   ├── animod.ico                    # Dedicated .animod file icon (resource 102)
+│   └── animod.svg                    # Source artwork for the package icon
+│
+├── installer/
+│   └── Animura.iss                   # Per-user Inno Setup installer/uninstaller
+│
+├── tests/
+│   ├── AnimuraUnitTests.cpp          # CLI/IPC/association unit tests (CTest)
+│   └── run-animod-tests.ps1          # End-to-end registry/package integration tests
 │
 ├── cmake/                            # CMake helper scripts
 │   └── build-frontend.cmake          # npm build invocation script
@@ -165,6 +178,8 @@ These files existed in the previous QML-based UI and have been removed:
 | `WallpaperController.hpp` | Central orchestrator — owns module lifecycle, thread, and DLL |
 | `WebView2Host.hpp` | Embeds WebView2 in a QWidget, hosts React frontend |
 | `NativeBridge.hpp` | COM IDispatch bridge — JS ↔ C++ communication |
+| `FileAssociation.hpp` | Per-user `.animod` ProgID, Open With, and icon registry integration |
+| `CommandLine.hpp` | Safe argument parsing and JSON single-instance IPC framing |
 | `ModuleLibrary.hpp` | Isolates Win32 `LoadLibrary`/`FreeLibrary` from business logic |
 | `ModuleCatalog.hpp` | Decouples filesystem scanning from module execution |
 | `SettingsSchemaValidator.hpp` | Validates user settings before passing to module (fail-fast) |

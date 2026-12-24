@@ -22,7 +22,9 @@ Animura/
 │       ├── hooks/          # Custom React hooks
 │       └── theme/          # CSS design tokens
 ├── modules/                # Wallpaper plugin DLLs
-└── resources/              # .qrc (icon only), .rc, icon.ico
+├── resources/              # .qrc, .rc, icon.ico, animod.ico/.svg
+├── installer/Animura.iss   # Per-user Inno Setup installer + association hooks
+└── tests/                  # CTest unit tests + .animod integration script
 ```
 
 Module sources live separately at `E:/coding/C/live-wallpaper-modules/<name>/`.
@@ -38,6 +40,8 @@ Module sources live separately at `E:/coding/C/live-wallpaper-modules/<name>/`.
 | `ModuleLibrary` | `src/ModuleLibrary.cpp` | Wraps `LoadLibraryEx`/`FreeLibrary`/`GetProcAddress` |
 | `IWallpaperModule` | `include/animura/IWallpaperModule.hpp` | ABI interface: `run()`, `stop()`, `hwnd()`, virtual dtor |
 | `ZipExtractor` | `src/ZipExtractor.cpp` | ZIP read & extract via minizip-ng (module installation) |
+| `CommandLine` | `src/CommandLine.cpp` | Parses `--startup`/registration/package args and JSON IPC frames |
+| `FileAssociation` | `src/FileAssociation.cpp` | Per-user `.animod` ProgID, Open With, icon, and capabilities registration |
 | `SettingsSchemaValidator` | `src/SettingsSchemaValidator.cpp` | Recursive JSON validation against schema |
 | `AppSettings` | `src/AppSettings.cpp` | Application-scoped persistent settings (singleton) |
 | `Paths` | `src/Paths.cpp` | Standardized filesystem paths via SHGetKnownFolderPath |
@@ -124,15 +128,25 @@ cmake --preset vs2022-x64
 
 # C++ — build
 cmake --build build --config Release
+
+# Tests
+ctest --test-dir build -C Release --output-on-failure
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/run-animod-tests.ps1
 ```
 
 ### Runtime Flow Summary
 
 ```
-App Start → main.cpp → QApplication → WebView2Host (creates QWidget + WebView2)
+App Start → main.cpp → QApplication → CommandLine::parseArguments()
+  → installer registration flags exit before UI
+  → QLockFile: if held, forward JSON show/open frame over QLocalSocket → exit
+  → ensure per-user .animod association
   → WallpaperController (ctor scans /modules)
   → Paths::init() → AppSettings::initialize() (loads %LOCALAPPDATA%/Animura/settings.json)
   → (if restoreLastWallpaper) find module by lastUsedWallpaperID → startWallpaper(idx)
+  → WebView2Host (creates QWidget + WebView2; hidden when launched with --startup)
+  → QLocalServer + tray icon
+  → if a package argument was supplied: install and queue moduleInstallResult until uiReady
   → WebView2 navigates to frontend/dist/index.html (production) or localhost:5173 (dev)
   → React renders module grid via NativeBridge.GetModulesList()
 
@@ -156,8 +170,13 @@ User clicks Stop:
 
 User clicks Add Module:
   → NativeBridge.InstallModule() [COM → Qt main thread]
-  → QFileDialog → WallpaperController::installModuleFromPath(path)
+  → QFileDialog (.animod / .zip) → WallpaperController::installModuleFromPath(path)
   → ZipExtractor validates, reads module.json in-memory, extracts
   → ModuleCatalog::addModule() → emit modulesChanged()
   → React auto-refreshes module grid
+
+Windows opens an .animod file:
+  → Animura.exe "<package path>" → CommandLine parses path
+  → running instance receives {"action":"open","path":"..."} over QLocalSocket
+  → validate file → installModuleFromPath() → moduleInstallResult toast
 ```

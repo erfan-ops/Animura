@@ -218,9 +218,36 @@ WebView2Host::~WebView2Host() {
 // ── Public API ──
 
 void WebView2Host::postMessageToJs(const QString& json) {
-    if (!m_webView) return;
-    std::wstring wstr = json.toStdWString();
+    std::lock_guard<std::mutex> lock(m_messageMutex);
+    if (!m_webView || !m_uiReady) {
+        m_pendingMessages.push_back(json);
+        return;
+    }
+    const std::wstring wstr = json.toStdWString();
     m_webView->PostWebMessageAsJson(wstr.c_str());
+}
+
+void WebView2Host::flushPendingMessages() {
+    std::deque<QString> pending;
+    {
+        std::lock_guard<std::mutex> lock(m_messageMutex);
+        m_uiReady = true;
+        pending.swap(m_pendingMessages);
+    }
+
+    if (!m_webView) {
+        std::lock_guard<std::mutex> lock(m_messageMutex);
+        m_uiReady = false;
+        for (auto it = pending.rbegin(); it != pending.rend(); ++it) {
+            m_pendingMessages.push_front(std::move(*it));
+        }
+        return;
+    }
+
+    for (const QString& json : pending) {
+        const std::wstring wstr = json.toStdWString();
+        m_webView->PostWebMessageAsJson(wstr.c_str());
+    }
 }
 
 void WebView2Host::syncWebViewVisibility() {
@@ -326,16 +353,20 @@ void WebView2Host::initWebView2() {
                                 LOG_DEBUG("Modules virtual host mapped: " << std::filesystem::path(modulesPath).string());
                             }
 
-                            // Web message handler — receives messages from JS.
-                            // Currently no JS→C++ messages are sent this way;
-                            // all communication uses the NativeBridge host object.
+                            // Web message handler — currently the React app sends
+                            // a `uiReady` handshake once its message listeners are
+                            // installed, allowing queued C++→JS messages to flush.
                             LocalEventToken msgToken;
                             m_webView->add_WebMessageReceived(
                                 Callback<ICoreWebView2WebMessageReceivedEventHandler>(
-                                    [](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* args) -> HRESULT {
+                                    [this](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* args) -> HRESULT {
                                         LPWSTR msg = nullptr;
                                         if (SUCCEEDED(args->TryGetWebMessageAsString(&msg)) && msg) {
+                                            const QString text = QString::fromWCharArray(msg);
                                             CoTaskMemFree(msg);
+                                            if (text.trimmed() == QStringLiteral("uiReady")) {
+                                                flushPendingMessages();
+                                            }
                                         }
                                         return S_OK;
                                     }

@@ -156,11 +156,12 @@ public:
     void applySettings(int moduleIndex, QJsonObject settings);
 
     /**
-     * @brief Installs a wallpaper module from a ZIP package at the given path.
+     * @brief Installs a wallpaper module from an `.animod` or `.zip` package.
      *
      * The file dialog is opened by NativeBridge (which has the QWidget parent
      * for proper window stacking). This method receives the selected path and
-     * performs the installation.
+     * performs the installation. `.animod` files are ZIP archives with a
+     * custom extension, so both formats use the same extraction pipeline.
      *
      * ## Installation Workflow
      * 1. Opens the ZIP — validates that `module.json` exists at the root.
@@ -173,10 +174,10 @@ public:
      * If any step fails, cleans up any partially extracted files and
      * returns the error message. On success, returns an empty string.
      *
-     * @param zipPath Full path to the `.zip` package.
+     * @param packagePath Full path to the `.animod` or `.zip` package.
      * @return Empty string on success, or a human-readable error message.
      */
-    QString installModuleFromPath(const QString& zipPath);
+    QString installModuleFromPath(const QString& packagePath);
 
     /**
      * @brief Detaches the running module window from the desktop WorkerW

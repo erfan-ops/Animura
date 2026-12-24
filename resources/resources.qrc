@@ -1,5 +1,6 @@
 <RCC>
     <qresource prefix="/icons">
         <file>icon.ico</file>
+        <file>animod.ico</file>
     </qresource>
 </RCC>

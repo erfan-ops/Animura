@@ -17,7 +17,7 @@
  * safe defaults (empty array, -1, etc.) so the UI renders gracefully.
  */
 
-import type { NativeBridge, ModuleInfo, SettingsUI } from '../types';
+import type { BackendMessage, NativeBridge, ModuleInfo, SettingsUI } from '../types';
 
 /**
  * Returns the COM NativeBridge proxy, or null if not running inside WebView2.
@@ -150,7 +150,7 @@ export async function pickFile(filter?: string): Promise<string> {
 }
 
 /**
- * Opens a native file dialog for *.zip modules, installs the selected
+ * Opens a native file dialog for *.animod / *.zip packages, installs the selected
  * package at runtime, and refreshes the module catalog — no restart needed.
  *
  * The C++ side handles the full workflow: file dialog, ZIP validation,
@@ -256,12 +256,16 @@ export async function setRestoreLastWallpaper(enable: boolean): Promise<void> {
  * @returns A cleanup function that unsubscribes the handler.
  */
 export function onBackendMessage(
-  handler: (msg: { type: string; moduleId?: number; attached?: boolean }) => void
+  handler: (msg: BackendMessage) => void
 ): () => void {
-  const listener = (e: MessageEvent<string>) => {
+  const listener = (e: MessageEvent<unknown>) => {
     try {
-      const msg = JSON.parse(e.data);
-      handler(msg);
+      // PostWebMessageAsJson can surface either a JSON string or an already
+      // parsed object depending on the WebView2 runtime version.
+      const msg = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
+      if (msg && typeof msg === 'object') {
+        handler(msg as BackendMessage);
+      }
     } catch {
       // Ignore malformed messages
     }
@@ -272,4 +276,15 @@ export function onBackendMessage(
   return () => {
     window.chrome?.webview?.removeEventListener('message', listener);
   };
+}
+
+/**
+ * Notifies the C++ host that the React message listeners are installed.
+ *
+ * The WebView2 host queues messages emitted during startup (for example an
+ * `.animod` package install triggered by file association) and flushes them
+ * after receiving this handshake.
+ */
+export function notifyUiReady(): void {
+  window.chrome?.webview?.postMessage('uiReady');
 }

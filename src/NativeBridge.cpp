@@ -257,21 +257,26 @@ HRESULT NativeBridge::Invoke(
             }
 
             case DISPID_INSTALL_MODULE: {
-                // Open a native file dialog for *.zip on the Qt main thread.
+                // Open a native file dialog for *.animod and *.zip packages on
+                // the Qt main thread. Both are ZIP archives handled by the
+                // same installation pipeline.
                 // NativeBridge has m_parentWindow for proper dialog parenting.
                 LOG_DEBUG("Starting module install file dialog");
-                QString zipPath = QFileDialog::getOpenFileName(
+                QString packagePath = QFileDialog::getOpenFileName(
                     m_parentWindow,
                     QStringLiteral("Select Module Package"),
                     QString(),
-                    QStringLiteral("ZIP files (*.zip)"));
-                LOG_DEBUG("File selected: " << zipPath.toStdString());
-                if (zipPath.isEmpty()) {
+                    QStringLiteral(
+                        "Animura Module Packages (*.animod);;"
+                        "ZIP Archives (*.zip);;"
+                        "All Files (*.*)"));
+                LOG_DEBUG("File selected: " << packagePath.toStdString());
+                if (packagePath.isEmpty()) {
                     break; // User cancelled — return empty result.
                 }
                 LOG_DEBUG("Starting module extraction");
                 // Delegate to the controller for validation + extraction.
-                QString errMsg = m_controller->installModuleFromPath(zipPath);
+                QString errMsg = m_controller->installModuleFromPath(packagePath);
                 if (errMsg.isEmpty()) {
                     result = "OK";
                 } else {

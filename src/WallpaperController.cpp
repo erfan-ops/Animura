@@ -430,13 +430,13 @@ bool WallpaperController::getIsAttached() const {
 
 // ── Runtime Module Installation ──
 
-QString WallpaperController::installModuleFromPath(const QString& zipPath) {
-    if (zipPath.isEmpty()) {
+QString WallpaperController::installModuleFromPath(const QString& packagePath) {
+    if (packagePath.isEmpty()) {
         return {};
     }
 
     std::filesystem::path zipFsPath(
-        zipPath.toStdWString());
+        packagePath.toStdWString());
     std::string err;
 
     // ── Step 1 & 2: Verify module.json exists at the ZIP root ──
