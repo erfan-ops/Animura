@@ -2,6 +2,11 @@
 build/
 out/
 
+# Installer build artifacts
+installer/staging/
+installer/output/
+installer/redist/
+
 # Frontend
 frontend/node_modules/
 frontend/dist/
